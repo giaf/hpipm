@@ -79,6 +79,7 @@ test_d_sim \
 	./$@.out
 
 # stand-alone
+test_d_qcqp_abs_gradient \
 test_d_dense \
 test_d_dense_qcqp \
 : %: %.o
