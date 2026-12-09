@@ -519,18 +519,6 @@ static int HAS_SHARED_SLACKS(int ncon, int *idxs_rev)
 
 
 
-static int OCP_QP_HAS_SHARED_SLACKS(struct OCP_QP *qp)
-	{
-	int ss;
-	int N = qp->dim->N;
-	for(ss=0; ss<=N; ss++)
-		if(HAS_SHARED_SLACKS(qp->dim->nb[ss]+qp->dim->ng[ss], qp->idxs_rev[ss]))
-			return 1;
-	return 0;
-	}
-
-
-
 static void ADD_SHARED_SLACK_HESSIAN(int ss, struct OCP_QP *qp, struct OCP_QP_IPM_WS *ws, struct STRMAT *H)
 	{
 	int ii, jj, kk, side, slack_idx;
@@ -583,6 +571,112 @@ static void ADD_SHARED_SLACK_HESSIAN(int ss, struct OCP_QP *qp, struct OCP_QP_IP
 					MATEL(H, kk, jj) -= inv_d*ptr_w[kk]*ptr_w[jj];
 			}
 		}
+	}
+
+
+
+static void TRANSFORM_SHARED_SLACKS_LQ(int ss, struct OCP_QP *qp, struct OCP_QP_IPM_WS *ws, struct STRMAT *lq0)
+	{
+	int ii, jj, kk, row, slack_idx;
+	int nux = qp->dim->nu[ss] + qp->dim->nx[ss];
+	int nb = qp->dim->nb[ss];
+	int ncon = nb + qp->dim->ng[ss];
+	int ns = qp->dim->ns[ss];
+	int *idxs_rev = qp->idxs_rev[ss];
+	int **idxb = qp->idxb;
+	struct STRMAT *DCt = qp->DCt;
+	struct STRVEC *Gamma = ws->Gamma+ss;
+	struct STRVEC *Zs_inv = ws->Zs_inv+ss;
+	struct STRMAT *U_lower = ws->tmp_nuxM_nuxM+0;
+	struct STRMAT *U_upper = ws->tmp_nuxM_nuxM+1;
+	REAL *ptr_Gamma = Gamma->pa;
+	REAL *ptr_Zs_inv = Zs_inv->pa;
+	REAL *z_lower = (ws->tmp_nbgM+2)->pa;
+	REAL *z_upper = (ws->tmp_nbgM+3)->pa;
+
+	if(nux==0 || !HAS_SHARED_SLACKS(ncon, idxs_rev))
+		return;
+
+	for(slack_idx=0; slack_idx<ns; slack_idx++)
+		{
+		if(SLACK_MAP_COUNT(ncon, idxs_rev, slack_idx)<2)
+			continue;
+
+		REAL inv_d_lower = ptr_Zs_inv[slack_idx];
+		REAL inv_d_upper = ptr_Zs_inv[ns+slack_idx];
+		REAL b11 = 0.0;
+		REAL b12 = 0.0;
+		REAL b22 = 0.0;
+		for(ii=0; ii<ncon; ii++)
+			{
+			z_lower[ii] = 0.0;
+			z_upper[ii] = 0.0;
+			if(idxs_rev[ii]!=slack_idx)
+				continue;
+			REAL gamma_lower = ptr_Gamma[ii];
+			REAL gamma_upper = ptr_Gamma[ncon+ii];
+			REAL gamma_sum = gamma_lower + gamma_upper;
+			if(gamma_sum<=0.0)
+				continue;
+			z_lower[ii] = sqrt(gamma_lower/gamma_sum)*sqrt(gamma_lower*inv_d_lower);
+			z_upper[ii] = sqrt(gamma_upper/gamma_sum)*sqrt(gamma_upper*inv_d_upper);
+			b11 += z_lower[ii]*z_lower[ii];
+			b12 += z_lower[ii]*z_upper[ii];
+			b22 += z_upper[ii]*z_upper[ii];
+			}
+
+		REAL eig_spread = sqrt((b11-b22)*(b11-b22) + 4.0*b12*b12);
+		REAL eig_max = 0.5*(b11+b22+eig_spread);
+		REAL eig_min = 0.5*(b11+b22-eig_spread);
+		eig_max = eig_max<0.0 ? 0.0 : (eig_max>1.0 ? 1.0 : eig_max);
+		eig_min = eig_min<0.0 ? 0.0 : (eig_min>1.0 ? 1.0 : eig_min);
+		REAL f_max = 1.0/(1.0+sqrt(1.0-eig_max));
+		REAL f_min = 1.0/(1.0+sqrt(1.0-eig_min));
+		REAL f_diag, f_offdiag;
+		if(eig_max-eig_min>1e-12)
+			{
+			f_offdiag = (f_max-f_min)/(eig_max-eig_min);
+			f_diag = f_min - f_offdiag*eig_min;
+			}
+		else
+			{
+			f_diag = 0.5*(f_max+f_min);
+			f_offdiag = 0.0;
+			}
+		REAL c11 = f_diag + f_offdiag*b11;
+		REAL c12 = f_offdiag*b12;
+		REAL c22 = f_diag + f_offdiag*b22;
+
+		for(row=0; row<nux; row++)
+			{
+			REAL sum_lower = 0.0;
+			REAL sum_upper = 0.0;
+			for(ii=0; ii<ncon; ii++)
+				{
+				if(idxs_rev[ii]!=slack_idx)
+					continue;
+				int col = ii<nb ? nux+idxb[ss][ii] : 2*nux+ii-nb;
+				REAL constraint_col = MATEL(lq0, row, col);
+				sum_lower += constraint_col*z_lower[ii];
+				sum_upper += constraint_col*z_upper[ii];
+				}
+			MATEL(U_lower, row, 0) = sum_lower;
+			MATEL(U_upper, row, 0) = sum_upper;
+			}
+
+		for(ii=0; ii<ncon; ii++)
+			{
+			if(idxs_rev[ii]!=slack_idx)
+				continue;
+			int col = ii<nb ? nux+idxb[ss][ii] : 2*nux+ii-nb;
+			REAL coeff_lower = c11*z_lower[ii] + c12*z_upper[ii];
+			REAL coeff_upper = c12*z_lower[ii] + c22*z_upper[ii];
+			for(kk=0; kk<nux; kk++)
+				MATEL(lq0, kk, col) -= MATEL(U_lower, kk, 0)*coeff_lower + MATEL(U_upper, kk, 0)*coeff_upper;
+			}
+		}
+
+	return;
 	}
 
 
@@ -2116,6 +2210,7 @@ void OCP_QP_FACT_LQ_SOLVE_KKT_STEP(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol,
 		GEMM_ND(nu[ss]+nx[ss], ng[ss], 1.0, DCt+ss, 0, 0, tmp_nbgM+0, nb[ss], 0.0, lq0, 0, 2*nu[ss]+2*nx[ss], lq0, 0, 2*nu[ss]+2*nx[ss]);
 		GEMV_N(nu[ss]+nx[ss], ng[ss], 1.0, DCt+ss, 0, 0, tmp_nbgM+1, nb[ss], 1.0, dux+ss, 0, dux+ss, 0);
 		}
+	TRANSFORM_SHARED_SLACKS_LQ(ss, qp, ws, lq0);
 
 	if(ws->use_hess_fact[ss]==0)
 		{
@@ -2211,6 +2306,7 @@ void OCP_QP_FACT_LQ_SOLVE_KKT_STEP(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol,
 			GEMM_ND(nu[ss]+nx[ss], ng[ss], 1.0, DCt+ss, 0, 0, tmp_nbgM+0, nb[ss], 0.0, lq0, 0, 2*nu[ss]+2*nx[ss], lq0, 0, 2*nu[ss]+2*nx[ss]);
 			GEMV_N(nu[ss]+nx[ss], ng[ss], 1.0, DCt+ss, 0, 0, tmp_nbgM+1, nb[ss], 1.0, dux+ss, 0, dux+ss, 0);
 			}
+		TRANSFORM_SHARED_SLACKS_LQ(ss, qp, ws, lq0);
 
 		if(ws->use_hess_fact[ss]==0)
 			{
@@ -2307,6 +2403,7 @@ void OCP_QP_FACT_LQ_SOLVE_KKT_STEP(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol,
 		GEMM_ND(nu[ss]+nx[ss], ng[ss], 1.0, DCt+ss, 0, 0, tmp_nbgM+0, nb[ss], 0.0, lq0, 0, 2*nu[ss]+2*nx[ss], lq0, 0, 2*nu[ss]+2*nx[ss]);
 		GEMV_N(nu[ss]+nx[ss], ng[ss], 1.0, DCt+ss, 0, 0, tmp_nbgM+1, nb[ss], 1.0, dux+ss, 0, dux+ss, 0);
 		}
+	TRANSFORM_SHARED_SLACKS_LQ(ss, qp, ws, lq0);
 
 	if(ws->use_hess_fact[ss]==0)
 		{
