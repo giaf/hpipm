@@ -521,7 +521,7 @@ static int HAS_SHARED_SLACKS(int ncon, int *idxs_rev)
 
 static void ADD_SHARED_SLACK_HESSIAN(int ss, struct OCP_QP *qp, struct OCP_QP_IPM_WS *ws, struct STRMAT *H)
 	{
-	int ii, jj, kk, side, slack_idx;
+	int ii, jj, side, slack_idx;
 	int nux = qp->dim->nu[ss] + qp->dim->nx[ss];
 	int nb = qp->dim->nb[ss];
 	int ncon = nb + qp->dim->ng[ss];
@@ -531,9 +531,10 @@ static void ADD_SHARED_SLACK_HESSIAN(int ss, struct OCP_QP *qp, struct OCP_QP_IP
 	struct STRMAT *DCt = qp->DCt;
 	struct STRVEC *Gamma = ws->Gamma+ss;
 	struct STRVEC *Zs_inv = ws->Zs_inv+ss;
+	struct STRVEC *tmp_nuxM = ws->tmp_nuxM;
 	REAL *ptr_Gamma = Gamma->pa;
 	REAL *ptr_Zs_inv = Zs_inv->pa;
-	REAL *ptr_w = ws->tmp_nuxM->pa;
+	REAL *ptr_w = tmp_nuxM->pa;
 
 	for(ii=0; ii<ncon; ii++)
 		{
@@ -548,27 +549,20 @@ static void ADD_SHARED_SLACK_HESSIAN(int ss, struct OCP_QP *qp, struct OCP_QP_IP
 
 		for(side=0; side<2; side++)
 			{
-			for(kk=0; kk<nux; kk++)
-				ptr_w[kk] = 0.0;
+			VECSC(nux, 0.0, tmp_nuxM, 0);
 			for(jj=0; jj<ncon; jj++)
 				{
 				if(idxs_rev[jj]!=slack_idx)
 					continue;
-				REAL weight = ptr_Gamma[side*ncon+jj];
 				if(jj<nb)
-					ptr_w[idxb[ss][jj]] += weight;
+					ptr_w[idxb[ss][jj]] += ptr_Gamma[side*ncon+jj];
 				else
-					{
-				int col = jj-nb;
-				for(kk=0; kk<nux; kk++)
-					ptr_w[kk] += weight*MATEL(DCt+ss, kk, col);
-				}
+					GEMV_N(nux, 1, 1.0, DCt+ss, 0, jj-nb, Gamma, side*ncon+jj, 1.0, tmp_nuxM, 0, tmp_nuxM, 0);
 				}
 
 			REAL inv_d = ptr_Zs_inv[side*ns+slack_idx];
 			for(jj=0; jj<nux; jj++)
-				for(kk=jj; kk<nux; kk++)
-					MATEL(H, kk, jj) -= inv_d*ptr_w[kk]*ptr_w[jj];
+				GER(nux-jj, 1, -inv_d, tmp_nuxM, jj, tmp_nuxM, jj, H, jj, jj, H, jj, jj);
 			}
 		}
 	}
