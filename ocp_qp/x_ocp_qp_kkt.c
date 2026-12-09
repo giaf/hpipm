@@ -496,10 +496,102 @@ void OCP_QP_FACT_SOLVE_KKT_UNCONSTR(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol
 
 
 
+static int SLACK_MAP_COUNT(int ncon, int *idxs_rev, int slack_idx)
+	{
+	int ii;
+	int count = 0;
+	for(ii=0; ii<ncon; ii++)
+		if(idxs_rev[ii]==slack_idx)
+			count++;
+	return count;
+	}
+
+
+
+static int HAS_SHARED_SLACKS(int ncon, int *idxs_rev)
+	{
+	int ii;
+	for(ii=0; ii<ncon; ii++)
+		if(idxs_rev[ii]>=0 && SLACK_MAP_COUNT(ncon, idxs_rev, idxs_rev[ii])>1)
+			return 1;
+	return 0;
+	}
+
+
+
+static int OCP_QP_HAS_SHARED_SLACKS(struct OCP_QP *qp)
+	{
+	int ss;
+	int N = qp->dim->N;
+	for(ss=0; ss<=N; ss++)
+		if(HAS_SHARED_SLACKS(qp->dim->nb[ss]+qp->dim->ng[ss], qp->idxs_rev[ss]))
+			return 1;
+	return 0;
+	}
+
+
+
+static void ADD_SHARED_SLACK_HESSIAN(int ss, struct OCP_QP *qp, struct OCP_QP_IPM_WS *ws, struct STRMAT *H)
+	{
+	int ii, jj, kk, side, slack_idx;
+	int nux = qp->dim->nu[ss] + qp->dim->nx[ss];
+	int nb = qp->dim->nb[ss];
+	int ncon = nb + qp->dim->ng[ss];
+	int ns = qp->dim->ns[ss];
+	int *idxs_rev = qp->idxs_rev[ss];
+	int **idxb = qp->idxb;
+	struct STRMAT *DCt = qp->DCt;
+	struct STRVEC *Gamma = ws->Gamma+ss;
+	struct STRVEC *Zs_inv = ws->Zs_inv+ss;
+	REAL *ptr_Gamma = Gamma->pa;
+	REAL *ptr_Zs_inv = Zs_inv->pa;
+	REAL *ptr_w = ws->tmp_nuxM->pa;
+
+	for(ii=0; ii<ncon; ii++)
+		{
+		slack_idx = idxs_rev[ii];
+		if(slack_idx<0 || SLACK_MAP_COUNT(ncon, idxs_rev, slack_idx)<2)
+			continue;
+		for(jj=0; jj<ii; jj++)
+			if(idxs_rev[jj]==slack_idx)
+				break;
+		if(jj<ii)
+			continue;
+
+		for(side=0; side<2; side++)
+			{
+			for(kk=0; kk<nux; kk++)
+				ptr_w[kk] = 0.0;
+			for(jj=0; jj<ncon; jj++)
+				{
+				if(idxs_rev[jj]!=slack_idx)
+					continue;
+				REAL weight = ptr_Gamma[side*ncon+jj];
+				if(jj<nb)
+					ptr_w[idxb[ss][jj]] += weight;
+				else
+					{
+				int col = jj-nb;
+				for(kk=0; kk<nux; kk++)
+					ptr_w[kk] += weight*MATEL(DCt+ss, kk, col);
+				}
+				}
+
+			REAL inv_d = ptr_Zs_inv[side*ns+slack_idx];
+			for(jj=0; jj<nux; jj++)
+				for(kk=jj; kk<nux; kk++)
+					MATEL(H, kk, jj) -= inv_d*ptr_w[kk]*ptr_w[jj];
+			}
+		}
+	}
+
+
+
 static void COND_SLACKS_FACT_SOLVE(int ss, struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP_QP_IPM_ARG *arg, struct OCP_QP_IPM_WS *ws)
 	{
 
 	int ii, idx;
+	int has_shared, shared;
 
 	int nx0 = qp->dim->nx[ss];
 	int nu0 = qp->dim->nu[ss];
@@ -531,6 +623,7 @@ static void COND_SLACKS_FACT_SOLVE(int ss, struct OCP_QP *qp, struct OCP_QP_SOL 
 	REAL *ptr_tmp1 = (tmp_nbgM+1)->pa;
 	REAL *ptr_tmp2 = (tmp_nbgM+2)->pa;
 	REAL *ptr_tmp3 = (tmp_nbgM+3)->pa;
+	has_shared = HAS_SHARED_SLACKS(nb0+ng0, idxs_rev0);
 
 	// idxs_rev
 	#if 1
@@ -562,10 +655,13 @@ static void COND_SLACKS_FACT_SOLVE(int ss, struct OCP_QP *qp, struct OCP_QP_SOL 
 	for(ii=0; ii<nb0+ng0; ii++)
 		{
 		idx = idxs_rev0[ii];
+		shared = idx>=0 && has_shared && SLACK_MAP_COUNT(nb0+ng0, idxs_rev0, idx)>1;
 		if(idx!=-1)
 			{
-			ptr_tmp0[ii] = ptr_Gamma[0+ii]       - ptr_Gamma[0+ii]      *ptr_Zs_inv[0+idx]  *ptr_Gamma[0+ii];
-			ptr_tmp1[ii] = ptr_Gamma[nb0+ng0+ii] - ptr_Gamma[nb0+ng0+ii]*ptr_Zs_inv[ns0+idx]*ptr_Gamma[nb0+ng0+ii];
+			ptr_tmp0[ii] = shared ? ptr_Gamma[0+ii] :
+				ptr_Gamma[0+ii] - ptr_Gamma[0+ii]*ptr_Zs_inv[0+idx]*ptr_Gamma[0+ii];
+			ptr_tmp1[ii] = shared ? ptr_Gamma[nb0+ng0+ii] :
+				ptr_Gamma[nb0+ng0+ii] - ptr_Gamma[nb0+ng0+ii]*ptr_Zs_inv[ns0+idx]*ptr_Gamma[nb0+ng0+ii];
 			ptr_tmp2[ii] = ptr_gamma[0+ii]       - ptr_Gamma[0+ii]      *ptr_Zs_inv[0+idx]  *ptr_dux[nu0+nx0+idx];
 			ptr_tmp3[ii] = ptr_gamma[nb0+ng0+ii] - ptr_Gamma[nb0+ng0+ii]*ptr_Zs_inv[ns0+idx]*ptr_dux[nu0+nx0+ns0+idx]; // + ???
 			}
@@ -605,6 +701,8 @@ static void COND_SLACKS_FACT_SOLVE(int ss, struct OCP_QP *qp, struct OCP_QP_SOL 
 			}
 		}
 	#endif
+	if(has_shared)
+		ADD_SHARED_SLACK_HESSIAN(ss, qp, ws, ws->L+ss);
 
 	AXPY(nb0+ng0,  1.0, tmp_nbgM+1, 0, tmp_nbgM+0, 0, tmp_nbgM+0, 0);
 	AXPY(nb0+ng0, -1.0, tmp_nbgM+3, 0, tmp_nbgM+2, 0, tmp_nbgM+1, 0);
@@ -619,6 +717,7 @@ static void COND_SLACKS_FACT(int ss, struct OCP_QP *qp, struct OCP_QP_IPM_ARG *a
 	{
 
 	int ii, idx;
+	int has_shared, shared;
 
 	int nx0 = qp->dim->nx[ss];
 	int nu0 = qp->dim->nu[ss];
@@ -638,6 +737,7 @@ static void COND_SLACKS_FACT(int ss, struct OCP_QP *qp, struct OCP_QP_IPM_ARG *a
 	REAL *ptr_Zs_inv = Zs_inv->pa;
 	REAL *ptr_tmp0 = (tmp_nbgM+0)->pa;
 	REAL *ptr_tmp1 = (tmp_nbgM+1)->pa;
+	has_shared = HAS_SHARED_SLACKS(nb0+ng0, idxs_rev0);
 
 	// idxs_rev
 	#if 1
@@ -665,10 +765,13 @@ static void COND_SLACKS_FACT(int ss, struct OCP_QP *qp, struct OCP_QP_IPM_ARG *a
 	for(ii=0; ii<nb0+ng0; ii++)
 		{
 		idx = idxs_rev0[ii];
+		shared = idx>=0 && has_shared && SLACK_MAP_COUNT(nb0+ng0, idxs_rev0, idx)>1;
 		if(idx!=-1)
 			{
-			ptr_tmp0[ii] = ptr_Gamma[0+ii]       - ptr_Gamma[0+ii]      *ptr_Zs_inv[0+idx]  *ptr_Gamma[0+ii];
-			ptr_tmp1[ii] = ptr_Gamma[nb0+ng0+ii] - ptr_Gamma[nb0+ng0+ii]*ptr_Zs_inv[ns0+idx]*ptr_Gamma[nb0+ng0+ii];
+			ptr_tmp0[ii] = shared ? ptr_Gamma[0+ii] :
+				ptr_Gamma[0+ii] - ptr_Gamma[0+ii]*ptr_Zs_inv[0+idx]*ptr_Gamma[0+ii];
+			ptr_tmp1[ii] = shared ? ptr_Gamma[nb0+ng0+ii] :
+				ptr_Gamma[nb0+ng0+ii] - ptr_Gamma[nb0+ng0+ii]*ptr_Zs_inv[ns0+idx]*ptr_Gamma[nb0+ng0+ii];
 			}
 		else
 			{
@@ -698,6 +801,8 @@ static void COND_SLACKS_FACT(int ss, struct OCP_QP *qp, struct OCP_QP_IPM_ARG *a
 			}
 		}
 	#endif
+	if(has_shared)
+		ADD_SHARED_SLACK_HESSIAN(ss, qp, ws, ws->L+ss);
 
 	AXPY(nb0+ng0,  1.0, tmp_nbgM+1, 0, tmp_nbgM+0, 0, tmp_nbgM+0, 0);
 
