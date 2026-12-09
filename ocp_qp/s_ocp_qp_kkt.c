@@ -78,6 +78,7 @@
 #define GEMM_NN blasfeo_sgemm_nn
 #define GEMM_NT blasfeo_sgemm_nt
 #define GEMV_N blasfeo_sgemv_n
+#define GER blasfeo_sger
 #define GEMV_T blasfeo_sgemv_t
 #define GESE blasfeo_sgese
 #define OCP_QP s_ocp_qp
