@@ -947,6 +947,16 @@ void DENSE_QCQP_INIT_VAR(struct DENSE_QCQP *qcqp, struct DENSE_QCQP_SOL *qcqp_so
 			lam[ii] = mu0;
 			}
 		}
+	else if(arg->t0_init==3) // sqrt(sqrt(mu0))
+		{
+		REAL sqmu0 = sqrt(mu0);
+		REAL ssqmu0 = sqrt(sqmu0);
+		for(ii=0; ii<2*nb+2*ng+2*nq+2*ns; ii++)
+			{
+			t[ii] = ssqmu0;
+			lam[ii] = ssqmu0*ssqmu0*ssqmu0;
+			}
+		}
 	else //heuristic for primal feasibility
 		{
 

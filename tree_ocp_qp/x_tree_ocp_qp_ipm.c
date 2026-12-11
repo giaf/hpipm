@@ -285,14 +285,6 @@ void TREE_OCP_QP_IPM_ARG_SET(char *field, void *value, struct TREE_OCP_QP_IPM_AR
 		{
 		TREE_OCP_QP_IPM_ARG_SET_REG_PRIM(value, arg);
 		}
-	else if(hpipm_strcmp(field, "warm_start"))
-		{
-		TREE_OCP_QP_IPM_ARG_SET_WARM_START(value, arg);
-		}
-	else if(hpipm_strcmp(field, "pred_corr"))
-		{
-		TREE_OCP_QP_IPM_ARG_SET_PRED_CORR(value, arg);
-		}
 	else if(hpipm_strcmp(field, "itref_corr_max"))
 		{
 		TREE_OCP_QP_IPM_ARG_SET_ITREF_CORR_MAX(value, arg);
@@ -300,6 +292,14 @@ void TREE_OCP_QP_IPM_ARG_SET(char *field, void *value, struct TREE_OCP_QP_IPM_AR
 	else if(hpipm_strcmp(field, "lq_fact"))
 		{
 		TREE_OCP_QP_IPM_ARG_SET_LQ_FACT(value, arg);
+		}
+	else if(hpipm_strcmp(field, "warm_start"))
+		{
+		TREE_OCP_QP_IPM_ARG_SET_WARM_START(value, arg);
+		}
+	else if(hpipm_strcmp(field, "pred_corr"))
+		{
+		TREE_OCP_QP_IPM_ARG_SET_PRED_CORR(value, arg);
 		}
 	else if(hpipm_strcmp(field, "cond_pred_corr"))
 		{
@@ -425,22 +425,6 @@ void TREE_OCP_QP_IPM_ARG_SET_REG_PRIM(REAL *reg, struct TREE_OCP_QP_IPM_ARG *arg
 
 
 
-void TREE_OCP_QP_IPM_ARG_SET_WARM_START(int *warm_start, struct TREE_OCP_QP_IPM_ARG *arg)
-	{
-	arg->warm_start = *warm_start;
-	return;
-	}
-
-
-
-void TREE_OCP_QP_IPM_ARG_SET_PRED_CORR(int *pred_corr, struct TREE_OCP_QP_IPM_ARG *arg)
-	{
-	arg->pred_corr = *pred_corr;
-	return;
-	}
-
-
-
 void TREE_OCP_QP_IPM_ARG_SET_ITREF_CORR_MAX(int *itref_corr_max, struct TREE_OCP_QP_IPM_ARG *arg)
 	{
 	arg->itref_corr_max = *itref_corr_max;
@@ -452,6 +436,22 @@ void TREE_OCP_QP_IPM_ARG_SET_ITREF_CORR_MAX(int *itref_corr_max, struct TREE_OCP
 void TREE_OCP_QP_IPM_ARG_SET_LQ_FACT(int *lq_fact, struct TREE_OCP_QP_IPM_ARG *arg)
 	{
 	arg->lq_fact = *lq_fact;
+	return;
+	}
+
+
+
+void TREE_OCP_QP_IPM_ARG_SET_WARM_START(int *warm_start, struct TREE_OCP_QP_IPM_ARG *arg)
+	{
+	arg->warm_start = *warm_start;
+	return;
+	}
+
+
+
+void TREE_OCP_QP_IPM_ARG_SET_PRED_CORR(int *pred_corr, struct TREE_OCP_QP_IPM_ARG *arg)
+	{
+	arg->pred_corr = *pred_corr;
 	return;
 	}
 
@@ -1276,6 +1276,21 @@ void TREE_OCP_QP_INIT_VAR(struct TREE_OCP_QP *qp, struct TREE_OCP_QP_SOL *qp_sol
 				{
 				lam_lb[jj] = mu0;
 				t_lb[jj] = 1.0;
+				}
+			}
+		}
+	else if(arg->t0_init==3) // sqrt(sqrt(mu0))
+		{
+		REAL sqmu0 = sqrt(mu0);
+		REAL ssqmu0 = sqrt(sqmu0);
+		for(ii=0; ii<Nn; ii++)
+			{
+			lam_lb = qp_sol->lam[ii].pa+0;
+			t_lb = qp_sol->t[ii].pa+0;
+			for(jj=0; jj<2*nb[ii]+2*ng[ii]+2*ns[ii]; jj++)
+				{
+				lam_lb[jj] = ssqmu0*ssqmu0*ssqmu0;
+				t_lb[jj] = ssqmu0;
 				}
 			}
 		}

@@ -316,14 +316,6 @@ void DENSE_QP_IPM_ARG_SET(char *field, void *value, struct DENSE_QP_IPM_ARG *arg
 		{
 		DENSE_QP_IPM_ARG_SET_REG_DUAL(value, arg);
 		}
-	else if(hpipm_strcmp(field, "warm_start"))
-		{
-		DENSE_QP_IPM_ARG_SET_WARM_START(value, arg);
-		}
-	else if(hpipm_strcmp(field, "pred_corr"))
-		{
-		DENSE_QP_IPM_ARG_SET_PRED_CORR(value, arg);
-		}
 	else if(hpipm_strcmp(field, "itref_corr_max"))
 		{
 		DENSE_QP_IPM_ARG_SET_ITREF_CORR_MAX(value, arg);
@@ -331,6 +323,14 @@ void DENSE_QP_IPM_ARG_SET(char *field, void *value, struct DENSE_QP_IPM_ARG *arg
 	else if(hpipm_strcmp(field, "lq_fact"))
 		{
 		DENSE_QP_IPM_ARG_SET_LQ_FACT(value, arg);
+		}
+	else if(hpipm_strcmp(field, "warm_start"))
+		{
+		DENSE_QP_IPM_ARG_SET_WARM_START(value, arg);
+		}
+	else if(hpipm_strcmp(field, "pred_corr"))
+		{
+		DENSE_QP_IPM_ARG_SET_PRED_CORR(value, arg);
 		}
 	else if(hpipm_strcmp(field, "cond_pred_corr"))
 		{
@@ -492,22 +492,6 @@ void DENSE_QP_IPM_ARG_SET_REG_DUAL(REAL *reg, struct DENSE_QP_IPM_ARG *arg)
 
 
 
-void DENSE_QP_IPM_ARG_SET_WARM_START(int *warm_start, struct DENSE_QP_IPM_ARG *arg)
-	{
-	arg->warm_start = *warm_start;
-	return;
-	}
-
-
-
-void DENSE_QP_IPM_ARG_SET_PRED_CORR(int *pred_corr, struct DENSE_QP_IPM_ARG *arg)
-	{
-	arg->pred_corr = *pred_corr;
-	return;
-	}
-
-
-
 void DENSE_QP_IPM_ARG_SET_ITREF_CORR_MAX(int *itref_corr_max, struct DENSE_QP_IPM_ARG *arg)
 	{
 	arg->itref_corr_max = *itref_corr_max;
@@ -519,6 +503,22 @@ void DENSE_QP_IPM_ARG_SET_ITREF_CORR_MAX(int *itref_corr_max, struct DENSE_QP_IP
 void DENSE_QP_IPM_ARG_SET_LQ_FACT(int *lq_fact, struct DENSE_QP_IPM_ARG *arg)
 	{
 	arg->lq_fact = *lq_fact;
+	return;
+	}
+
+
+
+void DENSE_QP_IPM_ARG_SET_WARM_START(int *warm_start, struct DENSE_QP_IPM_ARG *arg)
+	{
+	arg->warm_start = *warm_start;
+	return;
+	}
+
+
+
+void DENSE_QP_IPM_ARG_SET_PRED_CORR(int *pred_corr, struct DENSE_QP_IPM_ARG *arg)
+	{
+	arg->pred_corr = *pred_corr;
 	return;
 	}
 
@@ -1511,6 +1511,16 @@ void DENSE_QP_INIT_VAR(struct DENSE_QP *qp, struct DENSE_QP_SOL *qp_sol, struct 
 			{
 			t[ii] = 1.0;
 			lam[ii] = mu0;
+			}
+		}
+	else if(arg->t0_init==3) // sqrt(sqrt(mu0))
+		{
+		REAL sqmu0 = sqrt(mu0);
+		REAL ssqmu0 = sqrt(sqmu0);
+		for(ii=0; ii<2*nb+2*ng+2*ns; ii++)
+			{
+			t[ii] = ssqmu0;
+			lam[ii] = ssqmu0*ssqmu0*ssqmu0;
 			}
 		}
 	else //heuristic for primal feasibility

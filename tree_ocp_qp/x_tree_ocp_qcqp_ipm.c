@@ -1008,6 +1008,21 @@ void TREE_OCP_QCQP_INIT_VAR(struct TREE_OCP_QCQP *qp, struct TREE_OCP_QCQP_SOL *
 				}
 			}
 		}
+	else if(arg->t0_init==3) // sqrt(sqrt(mu0))
+		{
+		REAL sqmu0 = sqrt(mu0);
+		REAL ssqmu0 = sqrt(sqmu0);
+		for(ii=0; ii<Nn; ii++)
+			{
+			lam_lb = qp_sol->lam[ii].pa+0;
+			t_lb = qp_sol->t[ii].pa+0;
+			for(jj=0; jj<2*nb[ii]+2*ng[ii]+2*nq[ii]+2*ns[ii]; jj++)
+				{
+				lam_lb[jj] = ssqmu0*ssqmu0*ssqmu0;
+				t_lb[jj] = ssqmu0;
+				}
+			}
+		}
 	else //heuristic for primal feasibility
 		{
 
