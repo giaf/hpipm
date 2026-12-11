@@ -60,3 +60,11 @@ else() # add explicit math library
 	target_link_libraries(d_tree_ocp_qp hpipm blasfeo m)
 endif()
 
+
+add_executable(d_qcqp_abs_rhs test_d_qcqp_abs_rhs.c)
+target_include_directories(d_qcqp_abs_rhs PRIVATE "${HPIPM_INCLUDE_DIR}" "${BLASFEO_INCLUDE_DIR}")
+if(CMAKE_C_COMPILER_ID MATCHES MSVC)
+	target_link_libraries(d_qcqp_abs_rhs hpipm blasfeo)
+else()
+	target_link_libraries(d_qcqp_abs_rhs hpipm blasfeo m)
+endif()
