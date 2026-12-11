@@ -81,6 +81,7 @@ test_d_sim \
 # stand-alone
 test_d_dense \
 test_d_dense_qcqp \
+test_d_ocp_qcqp_abs_hessian \
 : %: %.o
 	$(CC) -o $@.out $< $(LIBS)
 	./$@.out

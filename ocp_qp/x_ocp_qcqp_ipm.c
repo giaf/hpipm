@@ -1476,7 +1476,7 @@ void OCP_QCQP_UPDATE_QP_ABS_STEP(struct OCP_QCQP *qcqp, struct OCP_QCQP_SOL *qcq
 		// TODO only the 2*nq part needed !!!!!
 		VECCP(2*nb[ii]+2*ng[ii]+2*nq[ii]+2*ns[ii], qcqp->d+ii, 0, qp->d+ii, 0);
 
-		GECP(nu[ii]+nx[ii]+1, nu[ii]+ns[ii], qcqp->RSQrq+ii, 0, 0, qp->RSQrq+ii, 0, 0);
+		GECP(nu[ii]+nx[ii]+1, nu[ii]+nx[ii], qcqp->RSQrq+ii, 0, 0, qp->RSQrq+ii, 0, 0);
 
 		VECSE(nu[ii]+nx[ii], 0.0, ws->qcqp_res_ws->q_adj+ii, 0);
 
