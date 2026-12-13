@@ -1272,7 +1272,7 @@ main_loop:
 		if(singular)
 			{
 			//d_print_mat(1, nu[ss]+nx[ss], (L+ss)->dA, 1);
-			ws->npd_reg_hess = 1;
+			ws->npd_reg_hess += 1;
 			goto compute_preg;
 			}
 
@@ -1335,7 +1335,7 @@ main_loop:
 			if(singular)
 				{
 				//d_print_mat(1, nu[ss]+nx[ss], (L+ss)->dA, 1);
-				ws->npd_reg_hess = 1;
+				ws->npd_reg_hess += 1;
 				goto compute_preg;
 
 				#if 0
@@ -1525,7 +1525,7 @@ main_loop:
 		if(singular)
 			{
 			//d_print_mat(1, nu[ss], (L+ss)->dA, 1);
-			ws->npd_reg_hess = 1;
+			ws->npd_reg_hess += 1;
 			goto compute_preg;
 			}
 
@@ -1587,7 +1587,7 @@ main_loop:
 			if(singular)
 				{
 				//d_print_mat(1, nu[ss], (L+ss)->dA, 1);
-				ws->npd_reg_hess = 1;
+				ws->npd_reg_hess += 1;
 				goto compute_preg;
 
 				#if 0
@@ -1752,7 +1752,7 @@ main_loop:
 			if(singular)
 				{
 				//d_print_mat(1, nu[ss]+nx[ss], (L+ss)->dA, 1);
-				ws->npd_reg_hess = 1;
+				ws->npd_reg_hess += 1;
 				goto compute_preg;
 
 				#if 0

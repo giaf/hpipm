@@ -1639,6 +1639,7 @@ void DENSE_QP_IPM_ABS_STEP(int kk, struct DENSE_QP *qp, struct DENSE_QP_SOL *qp_
 		VECMUL(cws->nc, qp->d_mask, 0, ws->sol_step->t, 0, ws->sol_step->t, 0);
 		VECMUL(cws->nc, qp->d_mask, 0, ws->sol_step->lam, 0, ws->sol_step->lam, 0);
 		}
+	ws->npd_reg_hess_sum += ws->npd_reg_hess;
 	if(kk+1<ws->stat_max)
 		ws->stat[ws->stat_m*(kk+1)+20] = ws->npd_reg_hess;
 
@@ -1663,8 +1664,13 @@ void DENSE_QP_IPM_ABS_STEP(int kk, struct DENSE_QP *qp, struct DENSE_QP_SOL *qp_
 		if(kk+1<ws->stat_max)
 			ws->stat[ws->stat_m*(kk+1)+3] = cws->sigma;
 
+		int long_aff_step = cws->alpha_prim>=0.75 && cws->alpha_dual>=0.75;
+
 		// Mehrotra probing
-		if(arg->mehr_prob==2 || (arg->mehr_prob==1 && ws->npd_reg_hess) )
+		if( arg->mehr_prob==2 || \
+		   (arg->mehr_prob==1 && ws->npd_reg_hess)  || \
+		   (arg->mehr_prob==3 && ( ws->npd_reg_hess || ( (kk<6 || ws->npd_reg_hess_sum>0) && !long_aff_step ) ) ) \
+		  )
 			{
 
 			// centering direction
@@ -2056,6 +2062,7 @@ void DENSE_QP_IPM_DELTA_STEP(int kk, struct DENSE_QP *qp, struct DENSE_QP_SOL *q
 			}
 		}
 
+	ws->npd_reg_hess_sum += ws->npd_reg_hess;
 	if(kk+1<ws->stat_max)
 		{
 		ws->stat[ws->stat_m*(kk+1)+14] = itref0;
@@ -2109,8 +2116,13 @@ void DENSE_QP_IPM_DELTA_STEP(int kk, struct DENSE_QP *qp, struct DENSE_QP_SOL *q
 		if(kk+1<ws->stat_max)
 			ws->stat[ws->stat_m*(kk+1)+3] = cws->sigma;
 
+		int long_aff_step = cws->alpha_prim>=0.75 && cws->alpha_dual>=0.75;
+
 		// Mehrotra probing
-		if(arg->mehr_prob==2 || (arg->mehr_prob==1 && ws->npd_reg_hess) )
+		if( arg->mehr_prob==2 || \
+		   (arg->mehr_prob==1 && ws->npd_reg_hess)  || \
+		   (arg->mehr_prob==3 && ( ws->npd_reg_hess || ( (kk<6 || ws->npd_reg_hess_sum>0) && !long_aff_step ) ) ) \
+		  )
 			{
 
 			// centering direction
@@ -2620,6 +2632,7 @@ exit(1);
 	ws->use_A_fact = 0;
 	ws->npd_hess = 0;
 	ws->last_lq_fact = 0;
+	ws->npd_reg_hess_sum = 0;
 
 	// initialize primal and dual regularization
 	ws->preg_last = arg->reg_prim;

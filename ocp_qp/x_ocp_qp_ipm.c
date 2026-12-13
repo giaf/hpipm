@@ -2179,6 +2179,7 @@ void OCP_QP_IPM_ABS_STEP(int kk, struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, s
 		VECMUL(cws->nc, qp->d_mask, 0, ws->sol_step->lam, 0, ws->sol_step->lam, 0);
 		}
 
+	ws->npd_reg_hess_sum += ws->npd_reg_hess;
 	if(kk+1<ws->stat_max)
 		stat[stat_m*(kk+1)+20] = ws->npd_reg_hess;
 
@@ -2203,8 +2204,13 @@ void OCP_QP_IPM_ABS_STEP(int kk, struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, s
 		if(kk+1<ws->stat_max)
 			stat[stat_m*(kk+1)+3] = cws->sigma;
 
+		int long_aff_step = cws->alpha_prim>=0.75 && cws->alpha_dual>=0.75;
+
 		// Mehrotra probing
-		if(arg->mehr_prob==2 || (arg->mehr_prob==1 && ws->npd_reg_hess) )
+		if( arg->mehr_prob==2 || \
+		   (arg->mehr_prob==1 && ws->npd_reg_hess)  || \
+		   (arg->mehr_prob==3 && ( ws->npd_reg_hess || ( (kk<6 || ws->npd_reg_hess_sum>0) && !long_aff_step ) ) ) \
+		  )
 			{
 
 			// centering direction
@@ -2624,6 +2630,7 @@ void OCP_QP_IPM_DELTA_STEP(int kk, struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol,
 
 		}
 
+	ws->npd_reg_hess_sum += ws->npd_reg_hess;
 	if(kk+1<ws->stat_max)
 		{
 		stat[stat_m*(kk+1)+14] = itref0;
@@ -2652,8 +2659,13 @@ void OCP_QP_IPM_DELTA_STEP(int kk, struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol,
 		if(kk+1<ws->stat_max)
 			stat[stat_m*(kk+1)+3] = cws->sigma;
 
+		int long_aff_step = cws->alpha_prim>=0.75 && cws->alpha_dual>=0.75;
+
 		// Mehrotra probing
-		if(arg->mehr_prob==2 || (arg->mehr_prob==1 && ws->npd_reg_hess) )
+		if( arg->mehr_prob==2 || \
+		   (arg->mehr_prob==1 && ws->npd_reg_hess)  || \
+		   (arg->mehr_prob==3 && ( ws->npd_reg_hess || ( (kk<6 || ws->npd_reg_hess_sum>0) && !long_aff_step ) ) ) \
+		  )
 			{
 
 			// centering direction
@@ -3240,6 +3252,7 @@ void OCP_QP_IPM_SOLVE(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP_Q
 	ws->valid_ric_vec = 0;
 	ws->npd_hess = 0;
 	ws->last_lq_fact = 0;
+	ws->npd_reg_hess_sum = 0;
 
 	// initialize primal regularization
 	ws->preg_last = arg->reg_prim;

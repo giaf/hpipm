@@ -1411,7 +1411,7 @@ printf("\nA_LQ * A_Q - A max err %e\n", max_err);
 			if(singular)
 				{
 				//d_print_mat(1, nv-ne, ZtHZ->dA, 1);
-				ws->npd_reg_hess = 1;
+				ws->npd_reg_hess += 1;
 				goto compute_preg;
 				}
 
@@ -1492,7 +1492,7 @@ printf("\nA_LQ * A_Q - A max err %e\n", max_err);
 				if(singular)
 					{
 					//d_print_mat(1, nv, Lv->dA, 1);
-					ws->npd_reg_hess = 1;
+					ws->npd_reg_hess += 1;
 					goto compute_preg;
 					}
 
@@ -1536,7 +1536,7 @@ printf("\nA_LQ * A_Q - A max err %e\n", max_err);
 				if(singular)
 					{
 					//d_print_mat(1, ne, Le->dA, 1);
-					ws->npd_reg_hess = 1;
+					ws->npd_reg_hess += 1;
 					goto compute_dreg;
 					}
 
@@ -1602,7 +1602,7 @@ printf("\nA_LQ * A_Q - A max err %e\n", max_err);
 				if(singular)
 					{
 					//d_print_mat(1, nv, Lv->dA, 1);
-					ws->npd_reg_hess = 1;
+					ws->npd_reg_hess += 1;
 					goto compute_preg;
 					}
 
@@ -1631,7 +1631,7 @@ printf("\nA_LQ * A_Q - A max err %e\n", max_err);
 				if(singular)
 					{
 					//d_print_mat(1, ne, Le->dA, 1);
-					ws->npd_reg_hess = 1;
+					ws->npd_reg_hess += 1;
 					goto compute_dreg;
 					}
 
@@ -1707,7 +1707,7 @@ printf("\nA_LQ * A_Q - A max err %e\n", max_err);
 			if(singular)
 				{
 				//d_print_mat(1, nv, Lv->dA, 1);
-				ws->npd_reg_hess = 1;
+				ws->npd_reg_hess += 1;
 				goto compute_preg;
 				}
 
@@ -1767,7 +1767,7 @@ printf("\nA_LQ * A_Q - A max err %e\n", max_err);
 				{
 				//d_print_mat(1, nv, Lv->dA, 1);
 
-				ws->npd_reg_hess = 1;
+				ws->npd_reg_hess += 1;
 
 				goto compute_preg; // inertia correction
 
