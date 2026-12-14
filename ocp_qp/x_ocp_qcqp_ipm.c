@@ -594,7 +594,7 @@ void OCP_QCQP_IPM_ARG_SET_T_LAM_MIN(int *value, struct OCP_QCQP_IPM_ARG *arg)
 
 void OCP_QCQP_IPM_ARG_SET_T0_INIT(int *value, struct OCP_QCQP_IPM_ARG *arg)
 	{
-	arg->t_lam_min = *value;
+	arg->t0_init = *value;
 	OCP_QP_IPM_ARG_SET_T0_INIT(value, arg->qp_arg);
 	return;
 	}

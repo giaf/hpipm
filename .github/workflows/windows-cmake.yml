@@ -9,23 +9,24 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Set up MSBuild
-        uses: microsoft/setup-msbuild@v2
+      - name: workspace path
+        run: |
+          "ws=$('${{ github.workspace }}' -replace '\\','/')" >> $env:GITHUB_ENV
       - name: Build BLASFEO
         run: |
           git clone https://github.com/giaf/blasfeo
           mkdir blasfeo/build
           cd blasfeo/build
-          cmake -DTARGET=GENERIC -DCMAKE_INSTALL_PREFIX=${{ github.workspace }}/blasfeo ..
-          msbuild blasfeo.vcxproj
-          msbuild INSTALL.vcxproj
+          cmake -DTARGET=GENERIC "-DCMAKE_INSTALL_PREFIX=$env:ws/blasfeo" ..
+          cmake --build . --target blasfeo
+          cmake --build . --target install
       - name: Build HPIPM and run test
         run: |
           mkdir build
           cd build
-          cmake -DTARGET=GENERIC -DBLASFEO_PATH=${{ github.workspace }}/blasfeo ..
-          msbuild hpipm.vcxproj
+          cmake -DTARGET=GENERIC "-DBLASFEO_PATH=$env:ws/blasfeo" ..
+          cmake --build . --target hpipm
           cd test_problems
-          msbuild d_ocp_qp.vcxproj
+          cmake --build . --target d_ocp_qp
           cd Debug
           ./d_ocp_qp.exe

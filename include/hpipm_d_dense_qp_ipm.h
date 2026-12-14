@@ -169,6 +169,7 @@ struct d_dense_qp_ipm_ws
 	int ne_li; // number of linearly independent equality constraints
 	int ne_bkp; // ne backup
 	int npd_reg_hess; // at last iter, hessian has been regularized to get positive (semi) definite
+	int npd_reg_hess_sum; // number of iters in which hessian has been regularized
 	int npd_hess; // can be used to signal that hessian has been found to be not positive definite
 	hpipm_size_t memsize; // memory size (in bytes) of workspace
 	};
