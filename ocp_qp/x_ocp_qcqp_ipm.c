@@ -1602,6 +1602,10 @@ void OCP_QCQP_IPM_SOLVE(struct OCP_QCQP *qcqp, struct OCP_QCQP_SOL *qcqp_sol, st
 	qcqp_ws->status = IN_PROGRESS;
 	qcqp_ws->qp_ws->status = IN_PROGRESS;
 
+	// shared-slack counts of the QP workspace: recomputed at the first factorization of each stage
+	for(int jj=0; jj<=qcqp->dim->N; jj++)
+		qcqp_ws->qp_ws->slack_n_shared[jj] = -1;
+
 	// dim
 	int N = qcqp->dim->N;
 	int *nx = qcqp->dim->nx;

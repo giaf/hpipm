@@ -858,6 +858,12 @@ hpipm_size_t OCP_QP_IPM_WS_MEMSIZE(struct OCP_QP_DIM *dim, struct OCP_QP_IPM_ARG
 
 	size += niet*sizeof(int); // d_mask_idxe
 
+	int nst = 0;
+	for(ii=0; ii<=N; ii++)
+		nst += ns[ii];
+	size += nst*sizeof(int); // slack_cnt
+	size += 2*(N+1)*sizeof(int); // slack_cnt_off slack_n_shared
+
 	size += 1*64; // align once to typical cache line size
 	size += 1*8; // align once to 8-byte boundary
 	size = (size+63)/64*64; // make multiple of typical cache line size
@@ -1058,6 +1064,20 @@ void OCP_QP_IPM_WS_CREATE(struct OCP_QP_DIM *dim, struct OCP_QP_IPM_ARG *arg, st
 
 	workspace->d_mask_idxe = i_ptr;
 	i_ptr += niet;
+
+	workspace->slack_cnt_off = i_ptr;
+	i_ptr += N+1;
+
+	workspace->slack_n_shared = i_ptr;
+	i_ptr += N+1;
+
+	workspace->slack_cnt = i_ptr;
+	for(ii=0; ii<=N; ii++)
+		{
+		workspace->slack_cnt_off[ii] = i_ptr - workspace->slack_cnt;
+		workspace->slack_n_shared[ii] = -1;
+		i_ptr += ns[ii];
+		}
 
 
 	// align to typical cache line size
@@ -3140,6 +3160,10 @@ void OCP_QP_IPM_SOLVE(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP_Q
 
 	ws->status = IN_PROGRESS;
 
+	// shared-slack counts: recomputed at the first factorization of each stage
+	for(int jj=0; jj<=qp->dim->N; jj++)
+		ws->slack_n_shared[jj] = -1;
+
 	// dim
 	int N = qp->dim->N;
 	int *nx = qp->dim->nx;
@@ -3670,6 +3694,10 @@ void OCP_QP_IPM_PREDICT(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP
 #endif
 
 	int ii;
+
+	// shared-slack counts: recomputed at the first factorization of each stage
+	for(ii=0; ii<=qp->dim->N; ii++)
+		ws->slack_n_shared[ii] = -1;
 
 	struct CORE_QP_IPM_WORKSPACE *cws = ws->core_workspace;
 
