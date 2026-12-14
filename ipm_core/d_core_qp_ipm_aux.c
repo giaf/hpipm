@@ -54,6 +54,7 @@
 #define COMPUTE_CENTERING_CORRECTION_QP d_compute_centering_correction_qp
 #define COMPUTE_CENTERING_QP d_compute_centering_qp
 #define COMPUTE_TAU_MIN_QP d_compute_tau_min_qp
+#define COMPUTE_RES_M_QP d_compute_res_m_qp
 
 
 

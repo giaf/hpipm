@@ -1294,3 +1294,92 @@ void d_compute_tau_min_qp(struct d_core_qp_ipm_workspace *cws)
 
 
 
+// res_d *= d_mask, res_m = (lam*t - m) * d_mask (masks applied only if mask_constr), res_m_nrm_1 = 1-norm of res_m,
+// res_max[0:2] = max(res_max[0:2], inf-norms of res_d and res_m), NaN if any entry is NaN
+void d_compute_res_m_qp(int nc, int mask_constr, double *res_d, double *res_m, double *lam, double *t, double *m, double *d_mask, double *res_m_nrm_1, double *res_max)
+	{
+
+	int ii, jj;
+
+	const __m256d absmask = _mm256_castsi256_pd(_mm256_set1_epi64x(0x7FFFFFFFFFFFFFFFULL));
+
+	__m256d v_rd, v_rm, v_mask, v_abs, v_sum, v_max_d, v_max_m, v_nan_d, v_nan_m;
+
+	double tmp_v[4];
+	double tmp, sum;
+	double nrm_d = res_max[0];
+	double nrm_m = res_max[1];
+	int nan_d = 0;
+	int nan_m = 0;
+
+	v_sum = _mm256_setzero_pd();
+	v_max_d = _mm256_setzero_pd();
+	v_max_m = _mm256_setzero_pd();
+	v_nan_d = _mm256_setzero_pd();
+	v_nan_m = _mm256_setzero_pd();
+
+	ii = 0;
+	for(; ii<nc-3; ii+=4)
+		{
+		v_rd = _mm256_loadu_pd(res_d+ii);
+		v_rm = _mm256_mul_pd(_mm256_loadu_pd(lam+ii), _mm256_loadu_pd(t+ii));
+		v_rm = _mm256_sub_pd(v_rm, _mm256_loadu_pd(m+ii));
+		if(mask_constr)
+			{
+			v_mask = _mm256_loadu_pd(d_mask+ii);
+			v_rd = _mm256_mul_pd(v_mask, v_rd);
+			_mm256_storeu_pd(res_d+ii, v_rd);
+			v_rm = _mm256_mul_pd(v_mask, v_rm);
+			}
+		_mm256_storeu_pd(res_m+ii, v_rm);
+		// lane k accumulates as accumulator k of blasfeo_dvecnrm_1
+		v_abs = _mm256_and_pd(v_rm, absmask);
+		v_sum = _mm256_add_pd(v_sum, v_abs);
+		v_max_m = _mm256_max_pd(v_max_m, v_abs);
+		v_nan_m = _mm256_or_pd(v_nan_m, _mm256_cmp_pd(v_rm, v_rm, _CMP_UNORD_Q));
+		v_abs = _mm256_and_pd(v_rd, absmask);
+		v_max_d = _mm256_max_pd(v_max_d, v_abs);
+		v_nan_d = _mm256_or_pd(v_nan_d, _mm256_cmp_pd(v_rd, v_rd, _CMP_UNORD_Q));
+		}
+
+	_mm256_storeu_pd(tmp_v, v_sum);
+	tmp_v[0] += tmp_v[2];
+	tmp_v[1] += tmp_v[3];
+	sum = tmp_v[0] + tmp_v[1];
+
+	nan_d = _mm256_movemask_pd(v_nan_d)!=0;
+	nan_m = _mm256_movemask_pd(v_nan_m)!=0;
+	_mm256_storeu_pd(tmp_v, v_max_d);
+	for(jj=0; jj<4; jj++)
+		nrm_d = tmp_v[jj]>nrm_d ? tmp_v[jj] : nrm_d;
+	_mm256_storeu_pd(tmp_v, v_max_m);
+	for(jj=0; jj<4; jj++)
+		nrm_m = tmp_v[jj]>nrm_m ? tmp_v[jj] : nrm_m;
+
+	for(; ii<nc; ii++)
+		{
+		if(mask_constr)
+			res_d[ii] = d_mask[ii] * res_d[ii];
+		tmp = lam[ii] * t[ii];
+		tmp = tmp - m[ii];
+		if(mask_constr)
+			tmp = d_mask[ii] * tmp;
+		res_m[ii] = tmp;
+		sum += fabs(tmp);
+		nrm_m = fabs(tmp)>nrm_m ? fabs(tmp) : nrm_m;
+		nan_m |= tmp!=tmp;
+		nrm_d = fabs(res_d[ii])>nrm_d ? fabs(res_d[ii]) : nrm_d;
+		nan_d |= res_d[ii]!=res_d[ii];
+		}
+
+	*res_m_nrm_1 = sum;
+
+	res_max[0] = nan_d ? 0.0/0.0 : nrm_d;
+	res_max[1] = nan_m ? 0.0/0.0 : nrm_m;
+
+	return;
+
+	}
+
+
+

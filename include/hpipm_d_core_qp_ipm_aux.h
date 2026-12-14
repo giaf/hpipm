@@ -64,6 +64,8 @@ void d_compute_centering_correction_qp(struct d_core_qp_ipm_workspace *rws);
 void d_compute_centering_qp(struct d_core_qp_ipm_workspace *rws);
 //
 void d_compute_tau_min_qp(struct d_core_qp_ipm_workspace *rws);
+//
+void d_compute_res_m_qp(int nc, int mask_constr, double *res_d, double *res_m, double *lam, double *t, double *m, double *d_mask, double *res_m_nrm_1, double *res_max);
 
 #ifdef __cplusplus
 } /* extern "C" */

@@ -2739,7 +2739,6 @@ exit(1);
 			// compute residuals
 			DENSE_QP_RES_COMPUTE(qp, qp_sol, ws->res, ws->res_ws);
 			// XXX no constraints, so no mask
-			DENSE_QP_RES_COMPUTE_INF_NORM(ws->res);
 			//ws->res->res_mu = ws->res->res_mu_sum * cws->nc_mask_inv;
 			cws->mu = ws->res->res_mu;
 			// save infinity norm of residuals
@@ -2886,7 +2885,6 @@ exit(1);
 			{
 			// compute residuals
 			DENSE_QP_RES_COMPUTE(qp, qp_sol, ws->res, ws->res_ws);
-			DENSE_QP_RES_COMPUTE_INF_NORM(ws->res);
 			// save infinity norm of residuals
 			// XXX it is already kk+1
 			if(kk<ws->stat_max)
@@ -2909,7 +2907,6 @@ exit(1);
 	DENSE_QP_RES_COMPUTE(qp, qp_sol, ws->res, ws->res_ws);
 	//ws->res->res_mu = ws->res->res_mu_sum * cws->nc_mask_inv;
 	cws->mu = ws->res->res_mu;
-	DENSE_QP_RES_COMPUTE_INF_NORM(ws->res);
 	// save infinity norm of residuals
 	if(0<ws->stat_max)
 		{
@@ -2958,7 +2955,6 @@ exit(1);
 		DENSE_QP_RES_COMPUTE(qp, qp_sol, ws->res, ws->res_ws);
 		//ws->res->res_mu = ws->res->res_mu_sum * cws->nc_mask_inv;
 		cws->mu = ws->res->res_mu;
-		DENSE_QP_RES_COMPUTE_INF_NORM(ws->res);
 		// save infinity norm of residuals
 		if(kk+1<ws->stat_max)
 			{

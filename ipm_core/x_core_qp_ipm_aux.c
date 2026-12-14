@@ -779,3 +779,54 @@ void COMPUTE_TAU_MIN_QP(struct CORE_QP_IPM_WORKSPACE *cws)
 
 
 
+// res_d *= d_mask, res_m = (lam*t - m) * d_mask (masks applied only if mask_constr), res_m_nrm_1 = 1-norm of res_m,
+// res_max[0:2] = max(res_max[0:2], inf-norms of res_d and res_m), NaN if any entry is NaN
+void COMPUTE_RES_M_QP(int nc, int mask_constr, REAL *res_d, REAL *res_m, REAL *lam, REAL *t, REAL *m, REAL *d_mask, REAL *res_m_nrm_1, REAL *res_max)
+	{
+
+	int ii, jj;
+
+	REAL tmp;
+	REAL nrm_1[4] = {0.0, 0.0, 0.0, 0.0};
+	REAL nrm_d = res_max[0];
+	REAL nrm_m = res_max[1];
+	int nan_d = 0;
+	int nan_m = 0;
+
+	for(ii=0; ii<nc; ii++)
+		{
+		if(mask_constr)
+			res_d[ii] = d_mask[ii] * res_d[ii];
+		tmp = lam[ii] * t[ii];
+		tmp = tmp - m[ii];
+		if(mask_constr)
+			tmp = d_mask[ii] * tmp;
+		res_m[ii] = tmp;
+		tmp = fabs(res_d[ii]);
+		nrm_d = tmp>nrm_d ? tmp : nrm_d;
+		nan_d |= res_d[ii]!=res_d[ii];
+		tmp = fabs(res_m[ii]);
+		nrm_m = tmp>nrm_m ? tmp : nrm_m;
+		nan_m |= res_m[ii]!=res_m[ii];
+		}
+
+	// same summation order as blasfeo_vecnrm_1
+	for(ii=0; ii<nc-3; ii+=4)
+		for(jj=0; jj<4; jj++)
+			nrm_1[jj] += fabs(res_m[ii+jj]);
+	nrm_1[0] += nrm_1[2];
+	nrm_1[1] += nrm_1[3];
+	tmp = nrm_1[0] + nrm_1[1];
+	for(; ii<nc; ii++)
+		tmp += fabs(res_m[ii]);
+	*res_m_nrm_1 = tmp;
+
+	res_max[0] = nan_d ? 0.0/0.0 : nrm_d;
+	res_max[1] = nan_m ? 0.0/0.0 : nrm_m;
+
+	return;
+
+	}
+
+
+

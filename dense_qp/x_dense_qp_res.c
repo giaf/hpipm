@@ -315,33 +315,57 @@ void DENSE_QP_RES_COMPUTE(struct DENSE_QP *qp, struct DENSE_QP_SOL *qp_sol, stru
 //	SYMV_L(nv, 1.0, Hg, 0, 0, v, 0, 1.0, gz, 0, res_g, 0);
 	SYMV_L(nv, 1.0, Hg, 0, 0, v, 0, 2.0, gz, 0, res_g, 0);
 	*obj += 0.5*DOT(nv, res_g, 0, v, 0);
-	AXPY(nv, -1.0, gz, 0, res_g, 0, res_g, 0);
+	REAL *ptr_rg = res_g->pa;
+	REAL *ptr_rd = res_d->pa;
+	REAL *ptr_v = v->pa;
+	REAL *ptr_gz = gz->pa;
+	REAL *ptr_lam = lam->pa;
+	REAL *ptr_t = t->pa;
+	REAL *ptr_d = d->pa;
+	REAL *ptr_mask = d_mask->pa;
+	REAL *ptr_lamm = tmp_lam_mask->pa;
+	REAL *ptr_tmp0 = (tmp_nbg+0)->pa;
+	REAL *ptr_tmp1 = (tmp_nbg+1)->pa;
+	int nbg = nb+ng;
+
+	for(ii=0; ii<nv; ii++)
+		ptr_rg[ii] = ptr_rg[ii] - ptr_gz[ii];
 	*dual_gap += DOT(nv, res_g, 0, v, 0);
 
 	if(mask_constr)
-		VECMUL(nct, lam, 0, d_mask, 0, tmp_lam_mask, 0);
-	else
-		VECCP(nct, lam, 0, tmp_lam_mask, 0);
-
-	if(nb+ng>0)
 		{
-		AXPY(nb+ng, -1.0, tmp_lam_mask, 0, tmp_lam_mask, nb+ng, tmp_nbg+0, 0);
-//		AXPY(nb+ng,  1.0, d, 0, t, 0, res_d, 0);
-//		AXPY(nb+ng,  1.0, d, nb+ng, t, nb+ng, res_d, nb+ng);
-		AXPY(2*nb+2*ng,  1.0, d, 0, t, 0, res_d, 0);
+		for(ii=0; ii<nct; ii++)
+			ptr_lamm[ii] = ptr_lam[ii] * ptr_mask[ii];
+		}
+	else
+		{
+		for(ii=0; ii<nct; ii++)
+			ptr_lamm[ii] = ptr_lam[ii];
+		}
+
+	if(nbg>0)
+		{
+		for(ii=0; ii<nbg; ii++)
+			ptr_tmp0[ii] = ptr_lamm[nbg+ii] - ptr_lamm[ii];
+		for(ii=0; ii<2*nbg; ii++)
+			ptr_rd[ii] = ptr_t[ii] + ptr_d[ii];
 		// box
-		if(nb>0)
+		for(ii=0; ii<nb; ii++)
 			{
-			VECAD_SP(nb, 1.0, tmp_nbg+0, 0, idxb, res_g, 0);
-			VECEX_SP(nb, 1.0, idxb, v, 0, tmp_nbg+1, 0);
+			idx = idxb[ii];
+			ptr_rg[idx] = ptr_rg[idx] + ptr_tmp0[ii];
+			ptr_tmp1[ii] = ptr_v[idx];
 			}
 		// general
 		if(ng>0)
 			{
 			GEMV_NT(nv, ng, 1.0, 1.0, Ct, 0, 0, tmp_nbg+0, nb, v, 0, 1.0, 0.0, res_g, 0, tmp_nbg+1, nb, res_g, 0, tmp_nbg+1, nb);
 			}
-		AXPY(nb+ng, -1.0, tmp_nbg+1, 0, res_d, 0, res_d, 0);
-		AXPY(nb+ng,  1.0, tmp_nbg+1, 0, res_d, nb+ng, res_d, nb+ng);
+		for(ii=0; ii<nbg; ii++)
+			{
+			ptr_rd[ii] = ptr_rd[ii] - ptr_tmp1[ii];
+			ptr_rd[nbg+ii] = ptr_rd[nbg+ii] + ptr_tmp1[ii];
+			}
 		}
 	if(ns>0)
 		{
@@ -349,29 +373,29 @@ void DENSE_QP_RES_COMPUTE(struct DENSE_QP *qp, struct DENSE_QP_SOL *qp_sol, stru
 //		GEMV_DIAG(2*ns, 1.0, Z, 0, v, nv, 1.0, gz, nv, res_g, nv);
 		GEMV_DIAG(2*ns, 1.0, Z, 0, v, nv, 2.0, gz, nv, res_g, nv);
 		*obj += 0.5*DOT(2*ns, res_g, nv, v, nv);
-		AXPY(2*ns, -1.0, gz, nv, res_g, nv, res_g, nv);
+		for(ii=0; ii<2*ns; ii++)
+			ptr_rg[nv+ii] = ptr_rg[nv+ii] - ptr_gz[nv+ii];
 		*dual_gap += DOT(2*ns, res_g, nv, v, nv);
 
-		AXPY(2*ns, -1.0, tmp_lam_mask, 2*nb+2*ng, res_g, nv, res_g, nv);
-		for(ii=0; ii<nb+ng; ii++)
+		for(ii=0; ii<2*ns; ii++)
+			{
+			ptr_rg[nv+ii] = ptr_rg[nv+ii] - ptr_lamm[2*nbg+ii];
+			tmp = ptr_t[2*nbg+ii] - ptr_v[nv+ii];
+			ptr_rd[2*nbg+ii] = tmp + ptr_d[2*nbg+ii];
+			}
+		for(ii=0; ii<nbg; ii++)
 			{
 			idx = idxs_rev[ii];
 			if(idx!=-1)
 				{
-				BLASFEO_VECEL(res_g, nv+idx) -= BLASFEO_VECEL(tmp_lam_mask, ii);
-				BLASFEO_VECEL(res_g, nv+ns+idx) -= BLASFEO_VECEL(tmp_lam_mask, nb+ng+ii);
-				// res_d
-				BLASFEO_VECEL(res_d, ii) -= BLASFEO_VECEL(v, nv+idx);
-				BLASFEO_VECEL(res_d, nb+ng+ii) -= BLASFEO_VECEL(v, nv+ns+idx);
+				ptr_rg[nv+idx]    -= ptr_lamm[ii];
+				ptr_rg[nv+ns+idx] -= ptr_lamm[nbg+ii];
+				ptr_rd[ii]        -= ptr_v[nv+idx];
+				ptr_rd[nbg+ii]    -= ptr_v[nv+ns+idx];
 				}
 			}
-		// res_d
-		AXPY(2*ns, -1.0, v, nv, t, 2*nb+2*ng, res_d, 2*nb+2*ng);
-		AXPY(2*ns, 1.0, d, 2*nb+2*ng, res_d, 2*nb+2*ng, res_d, 2*nb+2*ng);
 		}
-	if(mask_constr)
-		VECMUL(nct, d_mask, 0, res_d, 0, res_d, 0);
-	
+
 	*dual_gap -= DOT(nct, d, 0, tmp_lam_mask, 0);
 
 	// res b, res g
@@ -381,16 +405,15 @@ void DENSE_QP_RES_COMPUTE(struct DENSE_QP *qp, struct DENSE_QP_SOL *qp_sol, stru
 		*dual_gap -= DOT(ne, b, 0, pi, 0);
 		}
 
-	// res_m res_mu_sum
-	//mu = VECMULDOT(nct, tmp_lam_mask, 0, t, 0, res_m, 0);
-	VECMUL(nct, tmp_lam_mask, 0, t, 0, res_m, 0);
-	AXPY(nct, -1.0, m, 0, res_m, 0, res_m, 0); // TODO not necessary if m is zero
-	if(mask_constr)
-		VECMUL(nct, d_mask, 0, res_m, 0, res_m, 0); // TODO not necessary if m is zero
+	VECNRM_INF(nvt, res_g, 0, res->res_max+0);
+	VECNRM_INF(net, res_b, 0, res->res_max+1);
 
 	// TODO mask res_g for the slacks of the soft constraints ??? no !!!
 
-	VECNRM_1(nct, res_m, 0, &mu);
+	// res_d *= d_mask, res_m = lam*t - m (masked), their inf-norms and the 1-norm of res_m
+	res->res_max[2] = 0.0;
+	res->res_max[3] = 0.0;
+	COMPUTE_RES_M_QP(nct, mask_constr, res_d->pa, res_m->pa, tmp_lam_mask->pa, t->pa, m->pa, d_mask->pa, &mu, res->res_max+2);
 
 	//res->res_mu = mu*nct_inv;
 	res->res_mu = mu*nc_mask_inv;

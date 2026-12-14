@@ -48,6 +48,8 @@
 #include <hpipm_s_dense_qp_sol.h>
 #include <hpipm_s_dense_qp_res.h>
 #include <hpipm_aux_mem.h>
+#include <hpipm_s_core_qp_ipm.h>
+#include <hpipm_s_core_qp_ipm_aux.h>
 
 
 
@@ -81,6 +83,7 @@
 #define VECMULDOT blasfeo_svecmuldot
 #define VECNRM_INF blasfeo_svecnrm_inf
 #define VECNRM_1 blasfeo_svecnrm_1
+#define COMPUTE_RES_M_QP s_compute_res_m_qp
 
 
 

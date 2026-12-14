@@ -767,3 +767,54 @@ void s_compute_tau_min_qp(struct s_core_qp_ipm_workspace *cws)
 
 
 
+// res_d *= d_mask, res_m = (lam*t - m) * d_mask (masks applied only if mask_constr), res_m_nrm_1 = 1-norm of res_m,
+// res_max[0:2] = max(res_max[0:2], inf-norms of res_d and res_m), NaN if any entry is NaN
+void s_compute_res_m_qp(int nc, int mask_constr, float *res_d, float *res_m, float *lam, float *t, float *m, float *d_mask, float *res_m_nrm_1, float *res_max)
+	{
+
+	int ii, jj;
+
+	float tmp;
+	float nrm_1[4] = {0.0, 0.0, 0.0, 0.0};
+	float nrm_d = res_max[0];
+	float nrm_m = res_max[1];
+	int nan_d = 0;
+	int nan_m = 0;
+
+	for(ii=0; ii<nc; ii++)
+		{
+		if(mask_constr)
+			res_d[ii] = d_mask[ii] * res_d[ii];
+		tmp = lam[ii] * t[ii];
+		tmp = tmp - m[ii];
+		if(mask_constr)
+			tmp = d_mask[ii] * tmp;
+		res_m[ii] = tmp;
+		tmp = fabs(res_d[ii]);
+		nrm_d = tmp>nrm_d ? tmp : nrm_d;
+		nan_d |= res_d[ii]!=res_d[ii];
+		tmp = fabs(res_m[ii]);
+		nrm_m = tmp>nrm_m ? tmp : nrm_m;
+		nan_m |= res_m[ii]!=res_m[ii];
+		}
+
+	// same summation order as blasfeo_vecnrm_1
+	for(ii=0; ii<nc-3; ii+=4)
+		for(jj=0; jj<4; jj++)
+			nrm_1[jj] += fabs(res_m[ii+jj]);
+	nrm_1[0] += nrm_1[2];
+	nrm_1[1] += nrm_1[3];
+	tmp = nrm_1[0] + nrm_1[1];
+	for(; ii<nc; ii++)
+		tmp += fabs(res_m[ii]);
+	*res_m_nrm_1 = tmp;
+
+	res_max[0] = nan_d ? 0.0f/0.0f : nrm_d;
+	res_max[1] = nan_m ? 0.0f/0.0f : nrm_m;
+
+	return;
+
+	}
+
+
+

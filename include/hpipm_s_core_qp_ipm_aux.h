@@ -64,6 +64,8 @@ void s_compute_centering_correction_qp(struct s_core_qp_ipm_workspace *rws);
 void s_compute_centering_qp(struct s_core_qp_ipm_workspace *rws);
 //
 void s_compute_tau_min_qp(struct s_core_qp_ipm_workspace *rws);
+//
+void s_compute_res_m_qp(int nc, int mask_constr, float *res_d, float *res_m, float *lam, float *t, float *m, float *d_mask, float *res_m_nrm_1, float *res_max);
 
 #ifdef __cplusplus
 } /* extern "C" */
