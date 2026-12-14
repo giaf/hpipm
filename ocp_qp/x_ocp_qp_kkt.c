@@ -519,67 +519,138 @@ static int HAS_SHARED_SLACKS(int ncon, int *idxs_rev)
 
 
 
+// constraints per slack of stage ss, computed once per solve (ws->slack_n_shared[ss] is reset to -1 at solve start)
+static int SLACK_COUNT(int ss, struct OCP_QP *qp, struct OCP_QP_IPM_WS *ws)
+	{
+	if(ws->slack_n_shared[ss]>=0)
+		return ws->slack_n_shared[ss];
+	int ii, idx;
+	int ncon = qp->dim->nb[ss] + qp->dim->ng[ss];
+	int ns = qp->dim->ns[ss];
+	int *idxs_rev = qp->idxs_rev[ss];
+	int *cnt = ws->slack_cnt + ws->slack_cnt_off[ss];
+	int n_shared = 0;
+	for(idx=0; idx<ns; idx++)
+		cnt[idx] = 0;
+	for(ii=0; ii<ncon; ii++)
+		{
+		idx = idxs_rev[ii];
+		if(idx>=0)
+			cnt[idx]++;
+		}
+	for(idx=0; idx<ns; idx++)
+		if(cnt[idx]>1)
+			n_shared++;
+	ws->slack_n_shared[ss] = n_shared;
+	return n_shared;
+	}
+
+
+
+// H -= W W', with columns sqrt(Zs_inv_k) * sum_i Gamma_i a_i for each shared slack k and side
 static void ADD_SHARED_SLACK_HESSIAN(int ss, struct OCP_QP *qp, struct OCP_QP_IPM_WS *ws, struct STRMAT *H)
 	{
-	int ii, jj, kk, side, slack_idx;
+	int ii, jj, jc, slack_idx, col, first;
 	int nux = qp->dim->nu[ss] + qp->dim->nx[ss];
 	int nb = qp->dim->nb[ss];
 	int ncon = nb + qp->dim->ng[ss];
 	int ns = qp->dim->ns[ss];
 	int *idxs_rev = qp->idxs_rev[ss];
-	int **idxb = qp->idxb;
-	struct STRMAT *DCt = qp->DCt;
-	struct STRVEC *Gamma = ws->Gamma+ss;
-	struct STRVEC *Zs_inv = ws->Zs_inv+ss;
-	struct STRVEC *tmp_nuxM = ws->tmp_nuxM;
-	struct STRMAT *rank_terms = ws->tmp_nuxM_nuxM;
-	REAL *ptr_Gamma = Gamma->pa;
-	REAL *ptr_Zs_inv = Zs_inv->pa;
-	REAL *ptr_w = tmp_nuxM->pa;
+	int *idxb = qp->idxb[ss];
+	int *cnt = ws->slack_cnt + ws->slack_cnt_off[ss];
+	struct STRMAT *DCt = qp->DCt+ss;
+	struct STRMAT *W = ws->tmp_nuxM_nuxM+0;
+	int col_max = W->n;
+	REAL *ptr_Gamma = (ws->Gamma+ss)->pa;
+	REAL *ptr_Zs_inv = (ws->Zs_inv+ss)->pa;
+	REAL scale0, scale1, gam0, gam1, a, w0, w1;
 
 	if(nux==0)
 		return;
 
-	for(ii=0; ii<ncon; ii++)
+	if(col_max<2) // nux==1: W does not hold the two columns of a slack
 		{
-		slack_idx = idxs_rev[ii];
-		if(slack_idx<0 || SLACK_MAP_COUNT(ncon, idxs_rev, slack_idx)<2)
-			continue;
-		for(jj=0; jj<ii; jj++)
-			if(idxs_rev[jj]==slack_idx)
-				break;
-		if(jj<ii)
-			continue;
-
-		for(side=0; side<2; side++)
+		for(slack_idx=0; slack_idx<ns; slack_idx++)
 			{
-			VECSC(nux, 0.0, tmp_nuxM, 0);
-			for(jj=0; jj<ncon; jj++)
+			if(cnt[slack_idx]<2)
+				continue;
+			scale0 = sqrt(ptr_Zs_inv[slack_idx]);
+			scale1 = sqrt(ptr_Zs_inv[ns+slack_idx]);
+			w0 = 0.0;
+			w1 = 0.0;
+			for(ii=0; ii<ncon; ii++)
 				{
-				if(idxs_rev[jj]!=slack_idx)
+				if(idxs_rev[ii]!=slack_idx)
 					continue;
-				if(jj<nb)
-					ptr_w[idxb[ss][jj]] += ptr_Gamma[side*ncon+jj];
-				else
-					GEMV_N(nux, 1, 1.0, DCt+ss, 0, jj-nb, Gamma, side*ncon+jj, 1.0, tmp_nuxM, 0, tmp_nuxM, 0);
+				a = ii<nb ? 1.0 : MATEL(DCt, 0, ii-nb);
+				w0 += scale0*ptr_Gamma[ii]*a;
+				w1 += scale1*ptr_Gamma[ncon+ii]*a;
 				}
+			MATEL(H, 0, 0) -= w0*w0 + w1*w1;
+			}
+		return;
+		}
 
-			REAL inv_d = ptr_Zs_inv[side*ns+slack_idx];
-			if(nux>=2)
+	col = 0;
+	for(slack_idx=0; slack_idx<ns; slack_idx++)
+		{
+		if(cnt[slack_idx]<2)
+			continue;
+		if(col+2>col_max)
+			{
+			SYRK_LN(nux, col, -1.0, W, 0, 0, W, 0, 0, 1.0, H, 0, 0, H, 0, 0);
+			col = 0;
+			}
+		scale0 = sqrt(ptr_Zs_inv[slack_idx]);
+		scale1 = sqrt(ptr_Zs_inv[ns+slack_idx]);
+		first = 1;
+		for(ii=0; ii<ncon; ii++)
+			{
+			if(idxs_rev[ii]!=slack_idx)
+				continue;
+			gam0 = scale0*ptr_Gamma[ii];
+			gam1 = scale1*ptr_Gamma[ncon+ii];
+			if(ii<nb)
 				{
-				REAL sqrt_inv_d = sqrt(inv_d);
-				for(kk=0; kk<nux; kk++)
-					MATEL(rank_terms, kk, side) = sqrt_inv_d*ptr_w[kk];
+				if(first)
+					{
+					for(jj=0; jj<nux; jj++)
+						{
+						MATEL(W, jj, col) = 0.0;
+						MATEL(W, jj, col+1) = 0.0;
+						}
+					}
+				MATEL(W, idxb[ii], col) += gam0;
+				MATEL(W, idxb[ii], col+1) += gam1;
 				}
 			else
 				{
-				MATEL(rank_terms, 0, 0) = ptr_w[0];
-				SYRK_LN(nux, 1, -inv_d, rank_terms, 0, 0, rank_terms, 0, 0, 1.0, H, 0, 0, H, 0, 0);
+				jc = ii-nb;
+				if(first)
+					{
+					for(jj=0; jj<nux; jj++)
+						{
+						a = MATEL(DCt, jj, jc);
+						MATEL(W, jj, col) = gam0*a;
+						MATEL(W, jj, col+1) = gam1*a;
+						}
+					}
+				else
+					{
+					for(jj=0; jj<nux; jj++)
+						{
+						a = MATEL(DCt, jj, jc);
+						MATEL(W, jj, col) += gam0*a;
+						MATEL(W, jj, col+1) += gam1*a;
+						}
+					}
 				}
+			first = 0;
 			}
-		if(nux>=2)
-			SYRK_LN(nux, 2, -1.0, rank_terms, 0, 0, rank_terms, 0, 0, 1.0, H, 0, 0, H, 0, 0);
+		col += 2;
 		}
+	if(col>0)
+		SYRK_LN(nux, col, -1.0, W, 0, 0, W, 0, 0, 1.0, H, 0, 0, H, 0, 0);
 	}
 
 
@@ -695,6 +766,7 @@ static void COND_SLACKS_FACT_SOLVE(int ss, struct OCP_QP *qp, struct OCP_QP_SOL 
 
 	int ii, idx;
 	int has_shared, shared;
+	int *cnt;
 
 	int nx0 = qp->dim->nx[ss];
 	int nu0 = qp->dim->nu[ss];
@@ -726,7 +798,8 @@ static void COND_SLACKS_FACT_SOLVE(int ss, struct OCP_QP *qp, struct OCP_QP_SOL 
 	REAL *ptr_tmp1 = (tmp_nbgM+1)->pa;
 	REAL *ptr_tmp2 = (tmp_nbgM+2)->pa;
 	REAL *ptr_tmp3 = (tmp_nbgM+3)->pa;
-	has_shared = HAS_SHARED_SLACKS(nb0+ng0, idxs_rev0);
+	has_shared = SLACK_COUNT(ss, qp, ws)>0;
+	cnt = ws->slack_cnt + ws->slack_cnt_off[ss];
 
 	// idxs_rev
 	#if 1
@@ -758,7 +831,7 @@ static void COND_SLACKS_FACT_SOLVE(int ss, struct OCP_QP *qp, struct OCP_QP_SOL 
 	for(ii=0; ii<nb0+ng0; ii++)
 		{
 		idx = idxs_rev0[ii];
-		shared = idx>=0 && has_shared && SLACK_MAP_COUNT(nb0+ng0, idxs_rev0, idx)>1;
+		shared = idx>=0 && has_shared && cnt[idx]>1;
 		if(idx!=-1)
 			{
 			ptr_tmp0[ii] = shared ? ptr_Gamma[0+ii] :
@@ -821,6 +894,7 @@ static void COND_SLACKS_FACT(int ss, struct OCP_QP *qp, struct OCP_QP_IPM_ARG *a
 
 	int ii, idx;
 	int has_shared, shared;
+	int *cnt;
 
 	int nx0 = qp->dim->nx[ss];
 	int nu0 = qp->dim->nu[ss];
@@ -840,7 +914,8 @@ static void COND_SLACKS_FACT(int ss, struct OCP_QP *qp, struct OCP_QP_IPM_ARG *a
 	REAL *ptr_Zs_inv = Zs_inv->pa;
 	REAL *ptr_tmp0 = (tmp_nbgM+0)->pa;
 	REAL *ptr_tmp1 = (tmp_nbgM+1)->pa;
-	has_shared = HAS_SHARED_SLACKS(nb0+ng0, idxs_rev0);
+	has_shared = SLACK_COUNT(ss, qp, ws)>0;
+	cnt = ws->slack_cnt + ws->slack_cnt_off[ss];
 
 	// idxs_rev
 	#if 1
@@ -868,7 +943,7 @@ static void COND_SLACKS_FACT(int ss, struct OCP_QP *qp, struct OCP_QP_IPM_ARG *a
 	for(ii=0; ii<nb0+ng0; ii++)
 		{
 		idx = idxs_rev0[ii];
-		shared = idx>=0 && has_shared && SLACK_MAP_COUNT(nb0+ng0, idxs_rev0, idx)>1;
+		shared = idx>=0 && has_shared && cnt[idx]>1;
 		if(idx!=-1)
 			{
 			ptr_tmp0[ii] = shared ? ptr_Gamma[0+ii] :
