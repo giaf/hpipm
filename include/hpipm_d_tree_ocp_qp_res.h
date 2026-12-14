@@ -98,6 +98,8 @@ void d_tree_ocp_qp_res_get_all(struct d_tree_ocp_qp_res *res, double **res_r, do
 void d_tree_ocp_qp_res_compute(struct d_tree_ocp_qp *qp, struct d_tree_ocp_qp_sol *qp_sol, struct d_tree_ocp_qp_res *res, struct d_tree_ocp_qp_res_ws *ws);
 //
 void d_tree_ocp_qp_res_compute_lin(struct d_tree_ocp_qp *qp, struct d_tree_ocp_qp_sol *qp_sol, struct d_tree_ocp_qp_sol *qp_step, struct d_tree_ocp_qp_res *res, struct d_tree_ocp_qp_res_ws *ws);
+// only res_g and res_b; res_max[2] and res_max[3] are set to zero
+void d_tree_ocp_qp_res_compute_lin_red(struct d_tree_ocp_qp *qp, struct d_tree_ocp_qp_sol *qp_sol, struct d_tree_ocp_qp_sol *qp_step, struct d_tree_ocp_qp_res *res, struct d_tree_ocp_qp_res_ws *ws);
 //
 void d_tree_ocp_qp_res_compute_inf_norm(struct d_tree_ocp_qp_res *res);
 

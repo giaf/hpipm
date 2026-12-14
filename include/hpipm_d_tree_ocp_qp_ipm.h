@@ -87,6 +87,7 @@ struct d_tree_ocp_qp_ipm_arg
 	int split_step; // use different steps for primal and dual variables
 	int t_lam_min; // clip t and lam: 0 no, 1 in Gamma computation, 2 in solution
 	int t0_init; // initialization scheme of slacks t (with corresponding multiplier lam=mu0/t): 0 sqrt(mu0), 1 1.0, 2 heuristic for primal feasibility
+	int res_lin_red; // accuracy checks of the KKT solve use only the res_g and res_b rows of the linear-system residual
 	int mode;
 	hpipm_size_t memsize;
 	};
@@ -187,6 +188,8 @@ void d_tree_ocp_qp_ipm_arg_set_split_step(int *value, struct d_tree_ocp_qp_ipm_a
 void d_tree_ocp_qp_ipm_arg_set_m_safe(double *value, struct d_tree_ocp_qp_ipm_arg *arg);
 //
 void d_tree_ocp_qp_ipm_arg_set_t_lam_min(int *value, struct d_tree_ocp_qp_ipm_arg *arg);
+// accuracy checks of the KKT solve (LQ fallback, iterative refinement): 0 full linear-system residual, 1 only res_g and res_b
+void d_tree_ocp_qp_ipm_arg_set_res_lin_red(int *res_lin_red, struct d_tree_ocp_qp_ipm_arg *arg);
 //
 void d_tree_ocp_qp_ipm_arg_get(char *field, struct d_tree_ocp_qp_ipm_arg *arg, void *value);
 //

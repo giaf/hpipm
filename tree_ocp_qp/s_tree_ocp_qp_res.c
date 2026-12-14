@@ -47,6 +47,8 @@
 #include <hpipm_s_tree_ocp_qp_dim.h>
 #include <hpipm_s_tree_ocp_qp_res.h>
 #include <hpipm_aux_mem.h>
+#include <hpipm_s_core_qp_ipm.h>
+#include <hpipm_s_core_qp_ipm_aux.h>
 
 
 
@@ -58,6 +60,7 @@
 #define CREATE_STRVEC blasfeo_create_svec
 #define DOT blasfeo_sdot
 #define GEMV_DIAG blasfeo_sgemv_d
+#define GEMV_N blasfeo_sgemv_n
 #define GEMV_NT blasfeo_sgemv_nt
 #define UNPACK_VEC blasfeo_unpack_svec
 #define TREE_OCP_QP_DIM s_tree_ocp_qp_dim
@@ -78,6 +81,7 @@
 #define VECMULDOT blasfeo_svecmuldot
 #define VECNRM_INF blasfeo_svecnrm_inf
 #define VECNRM_1 blasfeo_svecnrm_1
+#define COMPUTE_RES_M_QP s_compute_res_m_qp
 
 
 
@@ -89,6 +93,7 @@
 #define TREE_OCP_QP_RES_COMPUTE s_tree_ocp_qp_res_compute
 #define TREE_OCP_QP_RES_COMPUTE_INF_NORM s_tree_ocp_qp_res_compute_inf_norm
 #define TREE_OCP_QP_RES_COMPUTE_LIN s_tree_ocp_qp_res_compute_lin
+#define TREE_OCP_QP_RES_COMPUTE_LIN_RED s_tree_ocp_qp_res_compute_lin_red
 
 
 
