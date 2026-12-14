@@ -44,6 +44,10 @@ void COND_QCQP_COMPUTE_DIM(struct OCP_QCQP_DIM *ocp_dim, struct DENSE_QCQP_DIM *
 	int *ng = ocp_dim->ng;
 	int *nq = ocp_dim->nq;
 	int *ns = ocp_dim->ns;
+	int *nbxe = ocp_dim->nbxe;
+	int *nbue = ocp_dim->nbue;
+	int *nge = ocp_dim->nge;
+	int *nqe = ocp_dim->nqe;
 
 	int ii;
 
@@ -53,6 +57,9 @@ void COND_QCQP_COMPUTE_DIM(struct OCP_QCQP_DIM *ocp_dim, struct DENSE_QCQP_DIM *
 	int ngc = 0;
 	int nqc = 0;
 	int nsc = 0;
+	int nbec = 0;
+	int ngec = 0;
+	int nqec = 0;
 
 	// first stage
 	nvc += nx[0]+nu[0];
@@ -60,6 +67,9 @@ void COND_QCQP_COMPUTE_DIM(struct OCP_QCQP_DIM *ocp_dim, struct DENSE_QCQP_DIM *
 	ngc += ng[0];
 	nqc += nq[0];
 	nsc += ns[0];
+	nbec += nbxe[0]+nbue[0];
+	ngec += nge[0];
+	nqec += nqe[0];
 	// remaining stages
 	for(ii=1; ii<=N; ii++)
 		{
@@ -68,6 +78,9 @@ void COND_QCQP_COMPUTE_DIM(struct OCP_QCQP_DIM *ocp_dim, struct DENSE_QCQP_DIM *
 		ngc += nbx[ii]+ng[ii];
 		nqc += nq[ii];
 		nsc += ns[ii];
+		nbec += nbue[ii];
+		ngec += nbxe[ii]+nge[ii];
+		ngec += nqe[ii];
 		}
 
 	// XXX must use setters to correctly set qp ones too !
@@ -77,6 +90,9 @@ void COND_QCQP_COMPUTE_DIM(struct OCP_QCQP_DIM *ocp_dim, struct DENSE_QCQP_DIM *
 	DENSE_QCQP_DIM_SET_NG(ngc, dense_dim);
 	DENSE_QCQP_DIM_SET_NQ(nqc, dense_dim);
 	DENSE_QCQP_DIM_SET_NS(nsc, dense_dim);
+	DENSE_QCQP_DIM_SET_NBE(nbec, dense_dim);
+	DENSE_QCQP_DIM_SET_NGE(ngec, dense_dim);
+	DENSE_QCQP_DIM_SET_NQE(nqec, dense_dim);
 
 	return;
 
@@ -152,7 +168,7 @@ void COND_QCQP_ARG_SET_DEFAULT(struct COND_QCQP_ARG *cond_arg)
 	cond_arg->comp_prim_sol = 1; // compute primal solution (v)
 	cond_arg->comp_dual_sol_eq = 1; // compute dual solution equality constr (pi)
 	cond_arg->comp_dual_sol_ineq = 1; // compute dual solution inequality constr (lam t)
-	cond_arg->square_root_alg = 1; // square root algorithm (faster but requires RSQ>0)
+	cond_arg->square_root_alg = 1; // square root algorithm (faster but requires for RSQ that block Q>0)
 
 	// set arg of qp struct
 	cond_arg->qp_arg->cond_last_stage = cond_arg->cond_last_stage;
@@ -806,6 +822,8 @@ void COND_QCQP_COND(struct OCP_QCQP *ocp_qp, struct DENSE_QCQP *dense_qp, struct
 	tmp_ocp_qp.DCt = ocp_qp->DCt;
 	tmp_ocp_qp.d = ocp_qp->d;
 	tmp_ocp_qp.d_mask = ocp_qp->d_mask;
+	tmp_ocp_qp.m = ocp_qp->m;
+	tmp_ocp_qp.idxe = ocp_qp->idxe;
 	tmp_ocp_qp.Z = ocp_qp->Z;
 	tmp_ocp_qp.idxs_rev = ocp_qp->idxs_rev;
 
@@ -813,7 +831,7 @@ void COND_QCQP_COND(struct OCP_QCQP *ocp_qp, struct DENSE_QCQP *dense_qp, struct
 
 	COND_RSQRQ(&tmp_ocp_qp, dense_qp->Hv, dense_qp->gz, cond_arg->qp_arg, cond_ws->qp_ws);
 
-	COND_DCTD(&tmp_ocp_qp, dense_qp->idxb, dense_qp->Ct, dense_qp->d, dense_qp->d_mask, dense_qp->idxs_rev, dense_qp->Z, dense_qp->gz, cond_arg->qp_arg, cond_ws->qp_ws);
+	COND_DCTD(&tmp_ocp_qp, dense_qp->idxb, dense_qp->Ct, dense_qp->d, dense_qp->d_mask, dense_qp->idxe, dense_qp->m, dense_qp->idxs_rev, dense_qp->Z, dense_qp->gz, cond_arg->qp_arg, cond_ws->qp_ws);
 
 	COND_QCQP_QC(ocp_qp, dense_qp->Hq, dense_qp->Hq_nzero, dense_qp->Ct, dense_qp->d, cond_arg, cond_ws);
 
@@ -839,6 +857,8 @@ void COND_QCQP_COND_LHS(struct OCP_QCQP *ocp_qp, struct DENSE_QCQP *dense_qp, st
 	tmp_ocp_qp.DCt = ocp_qp->DCt;
 	tmp_ocp_qp.d = ocp_qp->d;
 	tmp_ocp_qp.d_mask = ocp_qp->d_mask;
+	tmp_ocp_qp.m = ocp_qp->m;
+	tmp_ocp_qp.idxe = ocp_qp->idxe;
 	tmp_ocp_qp.Z = ocp_qp->Z;
 	tmp_ocp_qp.idxs_rev = ocp_qp->idxs_rev;
 
@@ -872,6 +892,8 @@ void COND_QCQP_COND_RHS(struct OCP_QCQP *ocp_qp, struct DENSE_QCQP *dense_qp, st
 	tmp_ocp_qp.DCt = ocp_qp->DCt;
 	tmp_ocp_qp.d = ocp_qp->d;
 	tmp_ocp_qp.d_mask = ocp_qp->d_mask;
+	tmp_ocp_qp.m = ocp_qp->m;
+	tmp_ocp_qp.idxe = ocp_qp->idxe;
 	tmp_ocp_qp.Z = ocp_qp->Z;
 	tmp_ocp_qp.idxs_rev = ocp_qp->idxs_rev;
 
@@ -879,7 +901,7 @@ void COND_QCQP_COND_RHS(struct OCP_QCQP *ocp_qp, struct DENSE_QCQP *dense_qp, st
 
 	COND_RQ(&tmp_ocp_qp, dense_qp->gz, cond_arg->qp_arg, cond_ws->qp_ws);
 
-	COND_D(&tmp_ocp_qp, dense_qp->d, dense_qp->d_mask, dense_qp->gz, cond_arg->qp_arg, cond_ws->qp_ws);
+	COND_D(&tmp_ocp_qp, dense_qp->d, dense_qp->d_mask, dense_qp->idxe, dense_qp->m, dense_qp->gz, cond_arg->qp_arg, cond_ws->qp_ws);
 
 	COND_QCQP_QC_RHS(ocp_qp, dense_qp->d, cond_arg, cond_ws);
 
@@ -914,6 +936,7 @@ void COND_QCQP_COND_SOL(struct OCP_QCQP *ocp_qp, struct OCP_QCQP_SOL *ocp_qp_sol
 	//tmp_ocp_qp.DCt = ocp_qp->DCt;
 	//tmp_ocp_qp.d = ocp_qp->d;
 	//tmp_ocp_qp.d_mask = ocp_qp->d_mask;
+	//tmp_ocp_qp.m = ocp_qp->m;
 	//tmp_ocp_qp.Z = ocp_qp->Z;
 	tmp_ocp_qp.idxs_rev = ocp_qp->idxs_rev;
 
@@ -971,6 +994,7 @@ void COND_QCQP_EXPAND_SOL(struct OCP_QCQP *ocp_qp, struct DENSE_QCQP_SOL *dense_
 	tmp_ocp_qp.DCt = ocp_qp->DCt;
 	tmp_ocp_qp.d = ocp_qp->d;
 	tmp_ocp_qp.d_mask = ocp_qp->d_mask;
+	tmp_ocp_qp.m = ocp_qp->m;
 	tmp_ocp_qp.Z = ocp_qp->Z;
 	tmp_ocp_qp.idxs_rev = ocp_qp->idxs_rev;
 

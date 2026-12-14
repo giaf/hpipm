@@ -66,6 +66,7 @@
 
 
 
+#define AXPBY blasfeo_saxpby
 #define AXPY blasfeo_saxpy
 #define BACKUP_RES_M s_backup_res_m
 #define BACKUP_VAR_QP s_backup_var_qp
@@ -92,6 +93,7 @@
 #define DENSE_QP_RES_COMPUTE s_dense_qp_res_compute
 #define DENSE_QP_RES_COMPUTE_LIN s_dense_qp_res_compute_lin
 #define DENSE_QP_RES_COMPUTE_INF_NORM s_dense_qp_res_compute_inf_norm
+#define DENSE_QP_RES_COMPUTE_MU s_dense_qp_res_compute_mu
 #define DENSE_QP_RES_CREATE s_dense_qp_res_create
 #define DENSE_QP_RES_MEMSIZE s_dense_qp_res_memsize
 #define DENSE_QP_RES_WS s_dense_qp_res_ws
@@ -133,6 +135,7 @@
 #define VECMUL blasfeo_svecmul
 #define VECMULDOT blasfeo_svecmuldot
 #define VECNRM_INF blasfeo_svecnrm_inf
+#define VECNRM_1 blasfeo_svecnrm_1
 #define VECSC blasfeo_svecsc
 #define VECSE blasfeo_svecse
 
@@ -155,7 +158,10 @@
 #define DENSE_QP_IPM_ARG_SET_REG_DUAL s_dense_qp_ipm_arg_set_reg_dual
 #define DENSE_QP_IPM_ARG_SET_WARM_START s_dense_qp_ipm_arg_set_warm_start
 #define DENSE_QP_IPM_ARG_SET_PRED_CORR s_dense_qp_ipm_arg_set_pred_corr
+#define DENSE_QP_IPM_ARG_SET_ITREF_CORR_MAX s_dense_qp_ipm_arg_set_itref_corr_max
+#define DENSE_QP_IPM_ARG_SET_LQ_FACT s_dense_qp_ipm_arg_set_lq_fact
 #define DENSE_QP_IPM_ARG_SET_COND_PRED_CORR s_dense_qp_ipm_arg_set_cond_pred_corr
+#define DENSE_QP_IPM_ARG_SET_MEHR_PROB s_dense_qp_ipm_arg_set_mehr_prob
 #define DENSE_QP_IPM_ARG_SET_COMP_RES_PRED s_dense_qp_ipm_arg_set_comp_res_pred
 #define DENSE_QP_IPM_ARG_SET_COMP_RES_EXIT s_dense_qp_ipm_arg_set_comp_res_exit
 #define DENSE_QP_IPM_ARG_SET_LAM_MIN s_dense_qp_ipm_arg_set_lam_min
@@ -167,6 +173,7 @@
 #define DENSE_QP_IPM_ARG_SET_REMOVE_LIN_DEP_EQ s_dense_qp_ipm_arg_set_remove_lin_dep_eq
 #define DENSE_QP_IPM_ARG_SET_COMPUTE_OBJ s_dense_qp_ipm_arg_set_compute_obj
 #define DENSE_QP_IPM_ARG_SET_SPLIT_STEP s_dense_qp_ipm_arg_set_split_step
+#define DENSE_QP_IPM_ARG_SET_M_SAFE s_dense_qp_ipm_arg_set_m_safe
 #define DENSE_QP_IPM_ARG_SET_T_LAM_MIN s_dense_qp_ipm_arg_set_t_lam_min
 #define DENSE_QP_IPM_ARG_SET_T0_INIT s_dense_qp_ipm_arg_set_t0_init
 #define DENSE_QP_IPM_ARG_SET_UPDATE_FACT_EXIT s_dense_qp_ipm_arg_set_update_fact_exit

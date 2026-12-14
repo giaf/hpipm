@@ -66,6 +66,7 @@
 
 
 
+#define AXPBY blasfeo_daxpby
 #define AXPY blasfeo_daxpy
 #define BACKUP_RES_M d_backup_res_m
 #define BACKUP_VAR_QP d_backup_var_qp
@@ -98,6 +99,7 @@
 #define OCP_QP_RES d_ocp_qp_res
 #define OCP_QP_RES_WS d_ocp_qp_res_ws
 #define OCP_QP_RES_COMPUTE d_ocp_qp_res_compute
+#define OCP_QP_RES_COMPUTE_MU d_ocp_qp_res_compute_mu
 #define OCP_QP_RES_COMPUTE_INF_NORM d_ocp_qp_res_compute_inf_norm
 #define OCP_QP_RES_COMPUTE_LIN d_ocp_qp_res_compute_lin
 #define OCP_QP_RES_CREATE d_ocp_qp_res_create
@@ -110,6 +112,7 @@
 #define OCP_QP_SOL_CREATE d_ocp_qp_sol_create
 #define OCP_QP_SOL_MEMSIZE d_ocp_qp_sol_memsize
 #define OCP_QP_SOLVE_KKT_STEP d_ocp_qp_solve_kkt_step
+#define PACK_VEC blasfeo_pack_dvec
 #define PRINT_E_MAT d_print_exp_mat
 #define PRINT_E_STRVEC blasfeo_print_exp_dvec
 #define PRINT_E_TRAN_STRVEC blasfeo_print_exp_tran_dvec
@@ -133,12 +136,15 @@
 #define UNPACK_TRAN_MAT blasfeo_unpack_tran_dmat
 #define UNPACK_VEC blasfeo_unpack_dvec
 #define UPDATE_VAR_QP d_update_var_qp
+#define VECCP blasfeo_dveccp
 #define VECCPSC blasfeo_dveccpsc
 #define VECEX_SP blasfeo_dvecex_sp
 #define VECMUL blasfeo_dvecmul
 #define VECMULDOT blasfeo_dvecmuldot
 #define VECNRM_INF blasfeo_dvecnrm_inf
+#define VECNRM_1 blasfeo_dvecnrm_1
 #define VECSC blasfeo_dvecsc
+#define VECSE blasfeo_dvecse
 
 
 
@@ -159,7 +165,10 @@
 #define OCP_QP_IPM_ARG_SET_REG_PRIM d_ocp_qp_ipm_arg_set_reg_prim
 #define OCP_QP_IPM_ARG_SET_WARM_START d_ocp_qp_ipm_arg_set_warm_start
 #define OCP_QP_IPM_ARG_SET_PRED_CORR d_ocp_qp_ipm_arg_set_pred_corr
+#define OCP_QP_IPM_ARG_SET_ITREF_CORR_MAX d_ocp_qp_ipm_arg_set_itref_corr_max
+#define OCP_QP_IPM_ARG_SET_LQ_FACT d_ocp_qp_ipm_arg_set_lq_fact
 #define OCP_QP_IPM_ARG_SET_COND_PRED_CORR d_ocp_qp_ipm_arg_set_cond_pred_corr
+#define OCP_QP_IPM_ARG_SET_MEHR_PROB d_ocp_qp_ipm_arg_set_mehr_prob
 #define OCP_QP_IPM_ARG_SET_RIC_ALG d_ocp_qp_ipm_arg_set_ric_alg
 #define OCP_QP_IPM_ARG_SET_COMP_DUAL_SOL_EQ d_ocp_qp_ipm_arg_set_comp_dual_sol_eq
 #define OCP_QP_IPM_ARG_SET_COMP_RES_EXIT d_ocp_qp_ipm_arg_set_comp_res_exit
@@ -170,6 +179,7 @@
 #define OCP_QP_IPM_ARG_SET_LAM0_MIN d_ocp_qp_ipm_arg_set_lam0_min
 #define OCP_QP_IPM_ARG_SET_T0_MIN d_ocp_qp_ipm_arg_set_t0_min
 #define OCP_QP_IPM_ARG_SET_SPLIT_STEP d_ocp_qp_ipm_arg_set_split_step
+#define OCP_QP_IPM_ARG_SET_M_SAFE d_ocp_qp_ipm_arg_set_m_safe
 #define OCP_QP_IPM_ARG_SET_VAR_INIT_SCHEME d_ocp_qp_ipm_arg_set_var_init_scheme
 #define OCP_QP_IPM_ARG_SET_T_LAM_MIN d_ocp_qp_ipm_arg_set_t_lam_min
 #define OCP_QP_IPM_ARG_SET_T0_INIT d_ocp_qp_ipm_arg_set_t0_init

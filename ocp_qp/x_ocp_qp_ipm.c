@@ -55,8 +55,8 @@ void OCP_QP_IPM_ARG_CREATE(struct OCP_QP_DIM *dim, struct OCP_QP_IPM_ARG *arg, v
 	{
 
 	// zero memory (to avoid corrupted memory like e.g. NaN)
-//	hpipm_size_t memsize = OCP_QP_IPM_ARG_MEMSIZE(dim);
-//	hpipm_zero_memset(memsize, mem);
+	//hpipm_size_t memsize = OCP_QP_IPM_ARG_MEMSIZE(dim);
+	//hpipm_zero_memset(memsize, mem);
 
 	arg->memsize = 0;
 
@@ -69,8 +69,8 @@ void OCP_QP_IPM_ARG_CREATE(struct OCP_QP_DIM *dim, struct OCP_QP_IPM_ARG *arg, v
 void OCP_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct OCP_QP_IPM_ARG *arg)
 	{
 
-	REAL mu0, alpha_min, res_g_max, res_b_max, res_d_max, res_m_max, dual_gap_max, reg_prim, lam_min, t_min, tau_min, lam0_min, t0_min;
-	int iter_max, stat_max, pred_corr, cond_pred_corr, itref_pred_max, itref_corr_max, lq_fact, warm_start, abs_form, comp_res_exit, comp_res_pred, square_root_alg, comp_dual_sol_eq, split_step, var_init_scheme, t_lam_min, t0_init, update_fact_exit;
+	REAL mu0, alpha_min, res_g_max, res_b_max, res_d_max, res_m_max, dual_gap_max, reg_prim, lam_min, t_min, tau_min, lam0_min, t0_min, m_safe;
+	int iter_max, stat_max, pred_corr, cond_pred_corr, mehr_prob, itref_pred_max, itref_corr_max, lq_fact, warm_start, abs_form, comp_res_exit, comp_res_pred, square_root_alg, comp_dual_sol_eq, split_step, var_init_scheme, t_lam_min, t0_init, update_fact_exit;
 
 	if(mode==SPEED_ABS)
 		{
@@ -85,6 +85,7 @@ void OCP_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct OCP_QP_IPM_ARG *arg
 		stat_max = 15;
 		pred_corr = 1;
 		cond_pred_corr = 1;
+		mehr_prob = 1;
 		itref_pred_max = 0; // not used
 		itref_corr_max = 0; // not used
 		reg_prim = 1e-15;
@@ -101,6 +102,7 @@ void OCP_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct OCP_QP_IPM_ARG *arg
 		comp_res_exit = 0;
 		comp_res_pred = 0;
 		split_step = 1;
+		m_safe = 0.3;
 		var_init_scheme = 0;
 		t_lam_min = 2;
 		t0_init = 2;
@@ -119,6 +121,7 @@ void OCP_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct OCP_QP_IPM_ARG *arg
 		stat_max = 15;
 		pred_corr = 1;
 		cond_pred_corr = 1;
+		mehr_prob = 1;
 		itref_pred_max = 0;
 		itref_corr_max = 0;
 		reg_prim = 1e-15;
@@ -135,6 +138,7 @@ void OCP_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct OCP_QP_IPM_ARG *arg
 		comp_res_exit = 1;
 		comp_res_pred = 1;
 		split_step = 1;
+		m_safe = 0.3;
 		var_init_scheme = 0;
 		t_lam_min = 2;
 		t0_init = 2;
@@ -153,6 +157,7 @@ void OCP_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct OCP_QP_IPM_ARG *arg
 		stat_max = 30;
 		pred_corr = 1;
 		cond_pred_corr = 1;
+		mehr_prob = 1;
 		itref_pred_max = 0;
 		itref_corr_max = 2;
 		reg_prim = 1e-15;
@@ -169,6 +174,7 @@ void OCP_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct OCP_QP_IPM_ARG *arg
 		comp_res_exit = 1;
 		comp_res_pred = 1;
 		split_step = 0;
+		m_safe = 0.5;
 		var_init_scheme = 0;
 		t_lam_min = 2;
 		t0_init = 2;
@@ -187,8 +193,9 @@ void OCP_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct OCP_QP_IPM_ARG *arg
 		stat_max = 100;
 		pred_corr = 1;
 		cond_pred_corr = 1;
+		mehr_prob = 1;
 		itref_pred_max = 0;
-		itref_corr_max = 4;
+		itref_corr_max = 8;
 		reg_prim = 1e-15;
 		square_root_alg = 1;
 		lq_fact = 2;
@@ -203,6 +210,7 @@ void OCP_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct OCP_QP_IPM_ARG *arg
 		comp_res_exit = 1;
 		comp_res_pred = 1;
 		split_step = 0;
+		m_safe = 0.5;
 		var_init_scheme = 0;
 		t_lam_min = 2;
 		t0_init = 2;
@@ -228,6 +236,7 @@ void OCP_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct OCP_QP_IPM_ARG *arg
 	arg->stat_max = stat_max;
 	OCP_QP_IPM_ARG_SET_PRED_CORR(&pred_corr, arg);
 	OCP_QP_IPM_ARG_SET_COND_PRED_CORR(&cond_pred_corr, arg);
+	OCP_QP_IPM_ARG_SET_MEHR_PROB(&mehr_prob, arg);
 	OCP_QP_IPM_ARG_SET_RIC_ALG(&square_root_alg, arg);
 	arg->itref_pred_max = itref_pred_max;
 	arg->itref_corr_max = itref_corr_max;
@@ -244,6 +253,7 @@ void OCP_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct OCP_QP_IPM_ARG *arg
 	OCP_QP_IPM_ARG_SET_COMP_RES_PRED(&comp_res_pred, arg);
 	OCP_QP_IPM_ARG_SET_COMP_RES_EXIT(&comp_res_pred, arg);
 	OCP_QP_IPM_ARG_SET_SPLIT_STEP(&split_step, arg);
+	OCP_QP_IPM_ARG_SET_M_SAFE(&m_safe, arg);
 	OCP_QP_IPM_ARG_SET_VAR_INIT_SCHEME(&var_init_scheme, arg);
 	OCP_QP_IPM_ARG_SET_T_LAM_MIN(&t_lam_min, arg);
 	OCP_QP_IPM_ARG_SET_T0_INIT(&t0_init, arg);
@@ -294,6 +304,14 @@ void OCP_QP_IPM_ARG_SET(char *field, void *value, struct OCP_QP_IPM_ARG *arg)
 		{
 		OCP_QP_IPM_ARG_SET_REG_PRIM(value, arg);
 		}
+	else if(hpipm_strcmp(field, "itref_corr_max"))
+		{
+		OCP_QP_IPM_ARG_SET_ITREF_CORR_MAX(value, arg);
+		}
+	else if(hpipm_strcmp(field, "lq_fact"))
+		{
+		OCP_QP_IPM_ARG_SET_LQ_FACT(value, arg);
+		}
 	else if(hpipm_strcmp(field, "warm_start"))
 		{
 		OCP_QP_IPM_ARG_SET_WARM_START(value, arg);
@@ -305,6 +323,10 @@ void OCP_QP_IPM_ARG_SET(char *field, void *value, struct OCP_QP_IPM_ARG *arg)
 	else if(hpipm_strcmp(field, "cond_pred_corr"))
 		{
 		OCP_QP_IPM_ARG_SET_COND_PRED_CORR(value, arg);
+		}
+	else if(hpipm_strcmp(field, "mehr_prob"))
+		{
+		OCP_QP_IPM_ARG_SET_MEHR_PROB(value, arg);
 		}
 	else if(hpipm_strcmp(field, "ric_alg"))
 		{
@@ -345,6 +367,10 @@ void OCP_QP_IPM_ARG_SET(char *field, void *value, struct OCP_QP_IPM_ARG *arg)
 	else if(hpipm_strcmp(field, "split_step"))
 		{
 		OCP_QP_IPM_ARG_SET_SPLIT_STEP(value, arg);
+		}
+	else if(hpipm_strcmp(field, "m_safe"))
+		{
+		OCP_QP_IPM_ARG_SET_M_SAFE(value, arg);
 		}
 	else if(hpipm_strcmp(field, "var_init_scheme"))
 		{
@@ -446,6 +472,22 @@ void OCP_QP_IPM_ARG_SET_REG_PRIM(REAL *reg, struct OCP_QP_IPM_ARG *arg)
 
 
 
+void OCP_QP_IPM_ARG_SET_ITREF_CORR_MAX(int *itref_corr_max, struct OCP_QP_IPM_ARG *arg)
+	{
+	arg->itref_corr_max = *itref_corr_max;
+	return;
+	}
+
+
+
+void OCP_QP_IPM_ARG_SET_LQ_FACT(int *lq_fact, struct OCP_QP_IPM_ARG *arg)
+	{
+	arg->lq_fact = *lq_fact;
+	return;
+	}
+
+
+
 void OCP_QP_IPM_ARG_SET_WARM_START(int *warm_start, struct OCP_QP_IPM_ARG *arg)
 	{
 	arg->warm_start = *warm_start;
@@ -462,9 +504,17 @@ void OCP_QP_IPM_ARG_SET_PRED_CORR(int *pred_corr, struct OCP_QP_IPM_ARG *arg)
 
 
 
-void OCP_QP_IPM_ARG_SET_COND_PRED_CORR(int *value, struct OCP_QP_IPM_ARG *arg)
+void OCP_QP_IPM_ARG_SET_COND_PRED_CORR(int *cond_pred_corr, struct OCP_QP_IPM_ARG *arg)
 	{
-	arg->cond_pred_corr = *value;
+	arg->cond_pred_corr = *cond_pred_corr;
+	return;
+	}
+
+
+
+void OCP_QP_IPM_ARG_SET_MEHR_PROB(int *mehr_prob, struct OCP_QP_IPM_ARG *arg)
+	{
+	arg->mehr_prob = *mehr_prob;
 	return;
 	}
 
@@ -552,6 +602,14 @@ void OCP_QP_IPM_ARG_SET_SPLIT_STEP(int *value, struct OCP_QP_IPM_ARG *arg)
 
 
 
+void OCP_QP_IPM_ARG_SET_M_SAFE(REAL *value, struct OCP_QP_IPM_ARG *arg)
+	{
+	arg->m_safe = *value;
+	return;
+	}
+
+
+
 void OCP_QP_IPM_ARG_SET_VAR_INIT_SCHEME(int *value, struct OCP_QP_IPM_ARG *arg)
 	{
 	arg->var_init_scheme = *value;
@@ -573,6 +631,7 @@ void OCP_QP_IPM_ARG_SET_T0_INIT(int *value, struct OCP_QP_IPM_ARG *arg)
 	arg->t0_init = *value;
 	return;
 	}
+
 
 
 void OCP_QP_IPM_ARG_SET_UPDATE_FACT_EXIT(int *value, struct OCP_QP_IPM_ARG *arg)
@@ -640,6 +699,7 @@ void OCP_QP_IPM_ARG_DEEPCOPY(struct OCP_QP_IPM_ARG *arg_s, struct OCP_QP_IPM_ARG
 	arg_d->stat_max = arg_s->stat_max;
 	arg_d->pred_corr = arg_s->pred_corr;
 	arg_d->cond_pred_corr = arg_s->cond_pred_corr;
+	arg_d->mehr_prob = arg_s->mehr_prob;
 	arg_d->itref_pred_max = arg_s->itref_pred_max;
 	arg_d->itref_corr_max = arg_s->itref_corr_max;
 	arg_d->warm_start = arg_s->warm_start;
@@ -650,6 +710,7 @@ void OCP_QP_IPM_ARG_DEEPCOPY(struct OCP_QP_IPM_ARG *arg_s, struct OCP_QP_IPM_ARG
 	arg_d->comp_res_exit = arg_s->comp_res_exit;
 	arg_d->comp_res_pred = arg_s->comp_res_pred;
 	arg_d->split_step = arg_s->split_step;
+	arg_d->m_safe = arg_s->m_safe;
 	arg_d->var_init_scheme = arg_s->var_init_scheme;
 	arg_d->t_lam_min = arg_s->t_lam_min;
 	arg_d->update_fact_exit = arg_s->update_fact_exit;
@@ -684,11 +745,15 @@ hpipm_size_t OCP_QP_IPM_WS_MEMSIZE(struct OCP_QP_DIM *dim, struct OCP_QP_IPM_ARG
 	int *nb = dim->nb;
 	int *ng = dim->ng;
 	int *ns = dim->ns;
+	int *nbxe = dim->nbxe;
+	int *nbue = dim->nbue;
+	int *nge = dim->nge;
 
 	// compute core qp size and max size
 	int nvt = 0;
 	int net = 0;
 	int nct = 0;
+	int niet = 0;
 	int nxM = 0;
 	int nuM = 0;
 	int nbM = 0;
@@ -699,6 +764,7 @@ hpipm_size_t OCP_QP_IPM_WS_MEMSIZE(struct OCP_QP_DIM *dim, struct OCP_QP_IPM_ARG
 		nvt += nx[ii]+nu[ii]+2*ns[ii];
 		net += nx[ii+1];
 		nct += 2*nb[ii]+2*ng[ii]+2*ns[ii];
+		niet += nbxe[ii]+nbue[ii]+nge[ii];
 		nxM = nx[ii]>nxM ? nx[ii] : nxM;
 		nuM = nu[ii]>nuM ? nu[ii] : nuM;
 		nbM = nb[ii]>nbM ? nb[ii] : nbM;
@@ -707,6 +773,7 @@ hpipm_size_t OCP_QP_IPM_WS_MEMSIZE(struct OCP_QP_DIM *dim, struct OCP_QP_IPM_ARG
 		}
 	nvt += nx[ii]+nu[ii]+2*ns[ii];
 	nct += 2*nb[ii]+2*ng[ii]+2*ns[ii];
+	niet += nbxe[ii]+nbue[ii]+nge[ii];
 	nxM = nx[ii]>nxM ? nx[ii] : nxM;
 	nuM = nu[ii]>nuM ? nu[ii] : nuM;
 	nbM = nb[ii]>nbM ? nb[ii] : nbM;
@@ -735,11 +802,12 @@ hpipm_size_t OCP_QP_IPM_WS_MEMSIZE(struct OCP_QP_DIM *dim, struct OCP_QP_IPM_ARG
 	size += 1*(N+1)*sizeof(struct STRVEC); // l
 
 	size += 1*(N+1)*sizeof(struct STRMAT); // L
-	if(!arg->square_root_alg)
-		{
+	//if(!arg->square_root_alg)
+	//	{
 		size += 1*(N+1)*sizeof(struct STRMAT); // P
-		}
-	size += 3*sizeof(struct STRMAT); // tmp_nxM_nxM Ls
+	//	}
+	size += 3*sizeof(struct STRMAT); // tmp_nuxM_nuxM Ls
+	//size += 5*sizeof(struct STRMAT); // tmp_nuxM_nuxM Ls reg
 	if(arg->lq_fact>0)
 		{
 		size += 1*(N+1)*sizeof(struct STRMAT); // Lh
@@ -757,12 +825,14 @@ hpipm_size_t OCP_QP_IPM_WS_MEMSIZE(struct OCP_QP_DIM *dim, struct OCP_QP_IPM_ARG
 	for(ii=0; ii<=N; ii++) size += 1*SIZE_STRVEC(nu[ii]+nx[ii]); // l
 
 	for(ii=0; ii<=N; ii++) size += 1*SIZE_STRMAT(nu[ii]+nx[ii]+1, nu[ii]+nx[ii]); // L
-	if(!arg->square_root_alg)
-		{
+	//if(!arg->square_root_alg)
+	//	{
 		for(ii=0; ii<=N; ii++) size += 1*SIZE_STRMAT(nx[ii]+1, nx[ii]); // P
-		}
-	size += 2*SIZE_STRMAT(nxM, nxM); // tmp_nxM_nxM
+	//	}
+	size += 2*SIZE_STRMAT(nuM+nxM, nuM+nxM); // tmp_nuxM_nuxM
 	size += 1*SIZE_STRMAT(nxM+1, nuM); // Ls
+	//size += 3*SIZE_STRMAT(nuM+nxM, nuM+nxM); // tmp_nuxM_nuxM reg
+	//size += 2*SIZE_STRMAT(nxM+1, nuM); // Ls reg
 	if(arg->lq_fact>0)
 		{
 		for(ii=0; ii<=N; ii++) size += 1*SIZE_STRMAT(nu[ii]+nx[ii]+1, nu[ii]+nx[ii]); // Lh
@@ -779,10 +849,14 @@ hpipm_size_t OCP_QP_IPM_WS_MEMSIZE(struct OCP_QP_DIM *dim, struct OCP_QP_IPM_ARG
 		size += 1*GELQF_WORKSIZE(nuM+nxM, 2*nuM+3*nxM+ngM); // lq_work0
 		}
 
-	int stat_m = 19;
+	int stat_m = 21;
 	size += stat_m*(1+arg->stat_max)*sizeof(REAL); // stat
 
+	//size += (nuM+nxM)*(nuM+nxM+2)*sizeof(REAL); // eig_V eig_d eig_e reg
+
 	size += (N+1)*sizeof(int); // use_hess_fact
+
+	size += niet*sizeof(int); // d_mask_idxe
 
 	size += 1*64; // align once to typical cache line size
 	size += 1*8; // align once to 8-byte boundary
@@ -811,12 +885,15 @@ void OCP_QP_IPM_WS_CREATE(struct OCP_QP_DIM *dim, struct OCP_QP_IPM_ARG *arg, st
 	int *nb = dim->nb;
 	int *ng = dim->ng;
 	int *ns = dim->ns;
-
+	int *nbxe = dim->nbxe;
+	int *nbue = dim->nbue;
+	int *nge = dim->nge;
 
 	// compute core qp size and max size
 	int nvt = 0;
 	int net = 0;
 	int nct = 0;
+	int niet = 0;
 	int nxM = 0;
 	int nuM = 0;
 	int nbM = 0;
@@ -827,6 +904,7 @@ void OCP_QP_IPM_WS_CREATE(struct OCP_QP_DIM *dim, struct OCP_QP_IPM_ARG *arg, st
 		nvt += nx[ii]+nu[ii]+2*ns[ii];
 		net += nx[ii+1];
 		nct += 2*nb[ii]+2*ng[ii]+2*ns[ii];
+		niet += nbxe[ii]+nbue[ii]+nge[ii];
 		nxM = nx[ii]>nxM ? nx[ii] : nxM;
 		nuM = nu[ii]>nuM ? nu[ii] : nuM;
 		nbM = nb[ii]>nbM ? nb[ii] : nbM;
@@ -835,6 +913,7 @@ void OCP_QP_IPM_WS_CREATE(struct OCP_QP_DIM *dim, struct OCP_QP_IPM_ARG *arg, st
 		}
 	nvt += nx[ii]+nu[ii]+2*ns[ii];
 	nct += 2*nb[ii]+2*ng[ii]+2*ns[ii];
+	niet += nbxe[ii]+nbue[ii]+nge[ii];
 	nxM = nx[ii]>nxM ? nx[ii] : nxM;
 	nuM = nu[ii]>nuM ? nu[ii] : nuM;
 	nbM = nb[ii]>nbM ? nb[ii] : nbM;
@@ -888,15 +967,17 @@ void OCP_QP_IPM_WS_CREATE(struct OCP_QP_DIM *dim, struct OCP_QP_IPM_ARG *arg, st
 
 	workspace->L = sm_ptr;
 	sm_ptr += N+1;
-	if(!arg->square_root_alg)
-		{
+	//if(!arg->square_root_alg)
+	//	{
 		workspace->P = sm_ptr;
 		sm_ptr += N+1;
-		}
-	workspace->tmp_nxM_nxM = sm_ptr;
+	//	}
+	workspace->tmp_nuxM_nuxM = sm_ptr;
 	sm_ptr += 2;
+	//sm_ptr += 3; // reg
 	workspace->Ls = sm_ptr;
 	sm_ptr += 1;
+	//sm_ptr += 2; // reg
 	if(arg->lq_fact>0)
 		{
 		workspace->Lh = sm_ptr;
@@ -957,8 +1038,16 @@ void OCP_QP_IPM_WS_CREATE(struct OCP_QP_DIM *dim, struct OCP_QP_IPM_ARG *arg, st
 	REAL *d_ptr = (REAL *) s_ptr;
 
 	workspace->stat = d_ptr;
-	int stat_m = 19;
+	int stat_m = 21;
 	d_ptr += stat_m*(1+arg->stat_max);
+
+	// reg
+	//workspace->eig_V = d_ptr;
+	//d_ptr += (nuM+nxM)*(nuM+nxM);
+	//workspace->eig_d = d_ptr;
+	//d_ptr += nuM+nxM;
+	//workspace->eig_e = d_ptr;
+	//d_ptr += nuM+nxM;
 
 
 	// int stuff
@@ -966,6 +1055,9 @@ void OCP_QP_IPM_WS_CREATE(struct OCP_QP_DIM *dim, struct OCP_QP_IPM_ARG *arg, st
 
 	workspace->use_hess_fact = i_ptr;
 	i_ptr += N+1;
+
+	workspace->d_mask_idxe = i_ptr;
+	i_ptr += niet;
 
 
 	// align to typical cache line size
@@ -990,20 +1082,24 @@ void OCP_QP_IPM_WS_CREATE(struct OCP_QP_DIM *dim, struct OCP_QP_IPM_ARG *arg, st
 		CREATE_STRMAT(nu[ii]+nx[ii]+1, nu[ii]+nx[ii], workspace->L+ii, c_ptr);
 		c_ptr += (workspace->L+ii)->memsize;
 		}
-	if(!arg->square_root_alg)
-		{
+	//if(!arg->square_root_alg)
+	//	{
 		for(ii=0; ii<=N; ii++)
 			{
 			CREATE_STRMAT(nx[ii]+1, nx[ii], workspace->P+ii, c_ptr);
 			c_ptr += (workspace->P+ii)->memsize;
 			}
-		}
-	CREATE_STRMAT(nxM, nxM, workspace->tmp_nxM_nxM+0, c_ptr);
-	c_ptr += (workspace->tmp_nxM_nxM+0)->memsize;
-	CREATE_STRMAT(nxM, nxM, workspace->tmp_nxM_nxM+1, c_ptr);
-	c_ptr += (workspace->tmp_nxM_nxM+1)->memsize;
-	CREATE_STRMAT(nxM+1, nuM, workspace->Ls, c_ptr);
-	c_ptr += (workspace->Ls)->memsize;
+	//	}
+	CREATE_STRMAT(nuM+nxM, nuM+nxM, workspace->tmp_nuxM_nuxM+0, c_ptr);
+	c_ptr += (workspace->tmp_nuxM_nuxM+0)->memsize;
+	CREATE_STRMAT(nuM+nxM, nuM+nxM, workspace->tmp_nuxM_nuxM+1, c_ptr);
+	c_ptr += (workspace->tmp_nuxM_nuxM+1)->memsize;
+	//CREATE_STRMAT(nuM+nxM, nuM+nxM, workspace->tmp_nuxM_nuxM+2, c_ptr); // reg
+	//c_ptr += (workspace->tmp_nuxM_nuxM+2)->memsize; // reg
+	CREATE_STRMAT(nxM+1, nuM, workspace->Ls+0, c_ptr);
+	c_ptr += (workspace->Ls+0)->memsize;
+	//CREATE_STRMAT(nxM+1, nuM, workspace->Ls+1, c_ptr); // reg
+	//c_ptr += (workspace->Ls+1)->memsize; // reg
 
 	if(arg->lq_fact>0)
 		{
@@ -1190,14 +1286,16 @@ void OCP_QP_IPM_WS_CREATE(struct OCP_QP_DIM *dim, struct OCP_QP_IPM_ARG *arg, st
 	// initialize flags
 	for(ii=0; ii<=N; ii++)
 		workspace->use_hess_fact[ii] = 0;
-	
 	workspace->use_Pb = 0;
-
 	workspace->valid_ric_vec = 0;
+
+	workspace->preg_last = 0.0;
+	workspace->npd_hess = 0;
+	workspace->last_lq_fact = 0;
 
 	// cache stuff
 	workspace->dim = dim;
-	workspace->square_root_alg = arg->square_root_alg;
+	//workspace->square_root_alg = arg->square_root_alg; // XXX don't needed any more since ws won't depend on it
 	workspace->lq_fact = arg->lq_fact;
 
 	workspace->memsize = memsize; //OCP_QP_IPM_WS_MEMSIZE(dim, arg);
@@ -1394,13 +1492,13 @@ void OCP_QP_IPM_GET_RIC_P(struct OCP_QP *qp, struct OCP_QP_IPM_ARG *arg, struct 
 	int nu0 = nu[stage];
 	int nx0 = nx[stage];
 
-	if(ws->square_root_alg==1 | stage==0)
+	if(ws->last_square_root_alg==1 | stage==0)
 		{
-		GESE(nx0, nx0, 0.0, ws->tmp_nxM_nxM+0, 0, 0);
-		TRCP_L(nx0, ws->L+stage, nu0, nu0, ws->tmp_nxM_nxM+0, 0, 0);
-		SYRK_LN(nx0, nx0, 1.0, ws->tmp_nxM_nxM+0, 0, 0, ws->tmp_nxM_nxM+0, 0, 0, 0.0, ws->tmp_nxM_nxM+1, 0, 0, ws->tmp_nxM_nxM+1, 0, 0); // TODO lauum
-		TRTR_L(nx0, ws->tmp_nxM_nxM+1, 0, 0, ws->tmp_nxM_nxM+1, 0, 0);
-		UNPACK_MAT(nx0, nx0, ws->tmp_nxM_nxM+1, 0, 0, P, nx0);
+		GESE(nx0, nx0, 0.0, ws->tmp_nuxM_nuxM+0, 0, 0);
+		TRCP_L(nx0, ws->L+stage, nu0, nu0, ws->tmp_nuxM_nuxM+0, 0, 0);
+		SYRK_LN(nx0, nx0, 1.0, ws->tmp_nuxM_nuxM+0, 0, 0, ws->tmp_nuxM_nuxM+0, 0, 0, 0.0, ws->tmp_nuxM_nuxM+1, 0, 0, ws->tmp_nuxM_nuxM+1, 0, 0); // TODO lauum
+		TRTR_L(nx0, ws->tmp_nuxM_nuxM+1, 0, 0, ws->tmp_nuxM_nuxM+1, 0, 0);
+		UNPACK_MAT(nx0, nx0, ws->tmp_nuxM_nuxM+1, 0, 0, P, nx0);
 		}
 	else
 		{
@@ -1608,7 +1706,7 @@ void OCP_QP_INIT_VAR(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP_QP
 	REAL mu0 = arg->mu0;
 
 	//
-	REAL *ux, *s, *pi, *d_lb, *d_ub, *d_lg, *d_ug, *d_ls, *lam_lb, *lam_ub, *lam_lg, *lam_ug, *lam_ls, *t_lb, *t_ub, *t_lg, *t_ug, *t_ls, *d_lb_mask, *d_ub_mask, *d_lg_mask, *d_ug_mask;
+	REAL *ux, *s, *pi, *d_lb, *d_ub, *d_lg, *d_ug, *d_ls, *d_us, *lam_lb, *lam_ub, *lam_lg, *lam_ug, *lam_ls, *lam_us, *t_lb, *t_ub, *t_lg, *t_ug, *t_ls, *t_us, *d_lb_mask, *d_ub_mask, *d_lg_mask, *d_ug_mask, *d_ls_mask, *d_us_mask;
 	int *idxb, *idxs_rev;
 	int idx;
 
@@ -1718,7 +1816,22 @@ void OCP_QP_INIT_VAR(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP_QP
 				}
 			}
 		}
-	else //heuristic for primal feasibility
+	else if(arg->t0_init==3) // sqrt(sqrt(mu0))
+		{
+		REAL sqmu0 = sqrt(mu0);
+		REAL ssqmu0 = sqrt(sqmu0);
+		for(ii=0; ii<=N; ii++)
+			{
+			lam_lb = qp_sol->lam[ii].pa+0;
+			t_lb = qp_sol->t[ii].pa+0;
+			for(jj=0; jj<2*nb[ii]+2*ng[ii]+2*ns[ii]; jj++)
+				{
+				lam_lb[jj] = ssqmu0*ssqmu0*ssqmu0;
+				t_lb[jj] = ssqmu0;
+				}
+			}
+		}
+	else // 2: heuristic for primal feasibility
 		{
 
 		if(arg->var_init_scheme==0) // safest scheme, no tailored init for soft constr
@@ -1815,20 +1928,49 @@ void OCP_QP_INIT_VAR(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP_QP
 				}
 
 			// soft constraints
+			//thr0 = 10.0;
+			// TODO !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 			for(ii=0; ii<=N; ii++)
 				{
-				lam_lb = qp_sol->lam[ii].pa+2*nb[ii]+2*ng[ii];
-				lam_ub = qp_sol->lam[ii].pa+2*nb[ii]+2*ng[ii]+ns[ii];
-				t_lb = qp_sol->t[ii].pa+2*nb[ii]+2*ng[ii];
-				t_ub = qp_sol->t[ii].pa+2*nb[ii]+2*ng[ii]+ns[ii];
+				lam_ls = qp_sol->lam[ii].pa+2*nb[ii]+2*ng[ii];
+				lam_us = qp_sol->lam[ii].pa+2*nb[ii]+2*ng[ii]+ns[ii];
+				t_ls = qp_sol->t[ii].pa+2*nb[ii]+2*ng[ii];
+				t_us = qp_sol->t[ii].pa+2*nb[ii]+2*ng[ii]+ns[ii];
+				d_ls = qp->d[ii].pa+2*nb[ii]+2*ng[ii];
+				d_us = qp->d[ii].pa+2*nb[ii]+2*ng[ii]+ns[ii];
+				d_ls_mask = qp->d_mask[ii].pa+2*nb[ii]+2*ng[ii];
+				d_us_mask = qp->d_mask[ii].pa+2*nb[ii]+2*ng[ii]+ns[ii];
+				s = qp_sol->ux[ii].pa+nu[ii]+nx[ii];
 				for(jj=0; jj<ns[ii]; jj++)
 					{
-					t_lb[jj] = 1.0; // thr0;
-					t_ub[jj] = 1.0; // thr0;
-		//			t_lb[jj] = sqrt(mu0); // thr0;
-		//			t_ub[jj] = sqrt(mu0); // thr0;
-					lam_lb[jj] = mu0/t_lb[jj];
-					lam_ub[jj] = mu0/t_ub[jj];
+					REAL d_ls0 = d_ls[jj];
+					REAL d_us0 = d_us[jj];
+					if(d_ls_mask[jj]==0.0)
+						{
+						d_ls0 = s[jj] - 1.0;
+						}
+					if(d_us_mask[jj]==0.0)
+						{
+						d_us0 = s[ns[ii]+jj] - 1.0;
+						}
+					t_ls[jj] = - d_ls0 + s[jj];
+					t_us[jj] = - d_us0 - s[ns[ii]+jj];
+					if(t_ls[jj]<thr0)
+						{
+						t_ls[jj] = thr0;
+						s[jj] = d_ls0 + thr0;
+						}
+					if(t_us[jj]<thr0)
+						{
+						t_us[jj] = thr0;
+						s[ns[ii]+jj] = d_us0 + thr0;
+						}
+					//t_ls[jj] = 1.0; // thr0;
+					//t_us[jj] = 1.0; // thr0;
+					t_ls[jj] = sqrt(mu0); // thr0;
+					t_us[jj] = sqrt(mu0); // thr0;
+					lam_ls[jj] = mu0/t_ls[jj];
+					lam_us[jj] = mu0/t_us[jj];
 					}
 				}
 		
@@ -2001,7 +2143,9 @@ void OCP_QP_IPM_ABS_STEP(int kk, struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, s
 	REAL *stat = ws->stat;
 	int stat_m = ws->stat_m;
 
-	VECSC(cws->nc, -1.0, ws->tmp_m, 0);
+	// update rhs m for abs ipm form
+	//VECSC(cws->nc, -1.0, ws->tmp_m, 0);
+	AXPBY(cws->nc, -1.0, ws->res->res_m, 0, -2.0, qp->m, 0, ws->res->res_m, 0);
 
 	BACKUP_RES_M(cws);
 
@@ -2035,10 +2179,17 @@ void OCP_QP_IPM_ABS_STEP(int kk, struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, s
 		VECMUL(cws->nc, qp->d_mask, 0, ws->sol_step->lam, 0, ws->sol_step->lam, 0);
 		}
 
+	ws->npd_reg_hess_sum += ws->npd_reg_hess;
+	if(kk+1<ws->stat_max)
+		stat[stat_m*(kk+1)+20] = ws->npd_reg_hess;
+
 	// alpha
 	COMPUTE_ALPHA_QP(cws);
 	if(kk+1<ws->stat_max)
-		stat[stat_m*(kk+1)+0] = cws->alpha;
+		{
+		stat[stat_m*(kk+1)+0] = cws->alpha_prim;
+		stat[stat_m*(kk+1)+1] = cws->alpha_dual;
+		}
 
 	// Mehrotra's predictor-corrector
 	if(arg->pred_corr==1)
@@ -2046,93 +2197,141 @@ void OCP_QP_IPM_ABS_STEP(int kk, struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, s
 		// mu_aff
 		COMPUTE_MU_AFF_QP(cws);
 		if(kk+1<ws->stat_max)
-			stat[stat_m*(kk+1)+1] = cws->mu_aff;
+			stat[stat_m*(kk+1)+2] = cws->mu_aff;
 
 		tmp = cws->mu_aff/cws->mu;
 		cws->sigma = tmp*tmp*tmp;
 		if(kk+1<ws->stat_max)
-			stat[stat_m*(kk+1)+2] = cws->sigma;
+			stat[stat_m*(kk+1)+3] = cws->sigma;
 
-		COMPUTE_CENTERING_CORRECTION_QP(cws);
-		if(ws->mask_constr)
+		int long_aff_step = cws->alpha_prim>=0.75 && cws->alpha_dual>=0.75;
+
+		// Mehrotra probing
+		if( arg->mehr_prob==2 || \
+		   (arg->mehr_prob==1 && ws->npd_reg_hess)  || \
+		   (arg->mehr_prob==3 && ( ws->npd_reg_hess || ( (kk<6 || ws->npd_reg_hess_sum>0) && !long_aff_step ) ) ) \
+		  )
 			{
-			// mask out disregarded constraints
-			VECMUL(cws->nc, qp->d_mask, 0, ws->res->res_m, 0, ws->res->res_m, 0);
+
+			// centering direction
+			COMPUTE_CENTERING_QP(cws);
+			if(ws->mask_constr)
+				{
+				// mask out disregarded constraints
+				VECMUL(cws->nc, qp->d_mask, 0, ws->res->res_m, 0, ws->res->res_m, 0);
+				}
+
+			// solve kkt
+			OCP_QP_SOLVE_KKT_STEP(ws->qp_step, ws->sol_step, arg, ws);
+			// compute step
+			AXPY(cws->nv, -1.0, qp_sol->ux, 0, ws->sol_step->ux, 0, ws->sol_step->ux, 0);
+			AXPY(cws->ne, -1.0, qp_sol->pi, 0, ws->sol_step->pi, 0, ws->sol_step->pi, 0);
+			AXPY(cws->nc, -1.0, qp_sol->lam, 0, ws->sol_step->lam, 0, ws->sol_step->lam, 0);
+			AXPY(cws->nc, -1.0, qp_sol->t, 0, ws->sol_step->t, 0, ws->sol_step->t, 0);
+			if(ws->mask_constr)
+				{
+				// mask out disregarded constraints
+				//for(ii=0; ii<=N; ii++)
+				//	VECMUL(2*ns[ii], qp->d_mask+ii, 2*nb[ii]+2*ng[ii], ws->sol_step->ux+ii, nu[ii]+nx[ii], ws->sol_step->ux+ii, nu[ii]+nx[ii]);
+				VECMUL(cws->nc, qp->d_mask, 0, ws->sol_step->t, 0, ws->sol_step->t, 0);
+				VECMUL(cws->nc, qp->d_mask, 0, ws->sol_step->lam, 0, ws->sol_step->lam, 0);
+				}
+
+			// alpha
+			COMPUTE_ALPHA_QP(cws);
+			if(kk+1<ws->stat_max)
+				{
+				stat[stat_m*(kk+1)+4] = cws->alpha_prim;
+				stat[stat_m*(kk+1)+5] = cws->alpha_dual;
+				}
+
 			}
-
-		// fact and solve kkt
-		ws->use_Pb = 1;
-		OCP_QP_SOLVE_KKT_STEP(ws->qp_step, ws->sol_step, arg, ws);
-
-		// compute step
-		AXPY(cws->nv, -1.0, qp_sol->ux, 0, ws->sol_step->ux, 0, ws->sol_step->ux, 0);
-		AXPY(cws->ne, -1.0, qp_sol->pi, 0, ws->sol_step->pi, 0, ws->sol_step->pi, 0);
-		AXPY(cws->nc, -1.0, qp_sol->lam, 0, ws->sol_step->lam, 0, ws->sol_step->lam, 0);
-		AXPY(cws->nc, -1.0, qp_sol->t, 0, ws->sol_step->t, 0, ws->sol_step->t, 0);
-		if(ws->mask_constr)
-			{
-			// mask out disregarded constraints
-			//for(ii=0; ii<=N; ii++)
-			//	VECMUL(2*ns[ii], qp->d_mask+ii, 2*nb[ii]+2*ng[ii], ws->sol_step->ux+ii, nu[ii]+nx[ii], ws->sol_step->ux+ii, nu[ii]+nx[ii]);
-			VECMUL(cws->nc, qp->d_mask, 0, ws->sol_step->t, 0, ws->sol_step->t, 0);
-			VECMUL(cws->nc, qp->d_mask, 0, ws->sol_step->lam, 0, ws->sol_step->lam, 0);
-			}
-
-		// alpha
-		COMPUTE_ALPHA_QP(cws);
-		if(kk+1<ws->stat_max)
-			{
-			stat[stat_m*(kk+1)+3] = cws->alpha_prim;
-			stat[stat_m*(kk+1)+4] = cws->alpha_dual;
-			}
-
-		// conditional Mehrotra's predictor-corrector
-		if(arg->cond_pred_corr==1)
+		else
 			{
 
-			// save mu_aff (from prediction sol_step)
-			mu_aff0 = cws->mu_aff;
+			COMPUTE_CENTERING_CORRECTION_QP(cws);
+			if(ws->mask_constr)
+				{
+				// mask out disregarded constraints
+				VECMUL(cws->nc, qp->d_mask, 0, ws->res->res_m, 0, ws->res->res_m, 0);
+				}
 
-			// compute mu for predictor-corrector-centering
-			COMPUTE_MU_AFF_QP(cws);
+			// fact and solve kkt
+			ws->use_Pb = 1;
+			OCP_QP_SOLVE_KKT_STEP(ws->qp_step, ws->sol_step, arg, ws);
 
-//			if(cws->mu_aff > 2.0*cws->mu)
-			if(cws->mu_aff > 2.0*mu_aff0)
+			// compute step
+			AXPY(cws->nv, -1.0, qp_sol->ux, 0, ws->sol_step->ux, 0, ws->sol_step->ux, 0);
+			AXPY(cws->ne, -1.0, qp_sol->pi, 0, ws->sol_step->pi, 0, ws->sol_step->pi, 0);
+			AXPY(cws->nc, -1.0, qp_sol->lam, 0, ws->sol_step->lam, 0, ws->sol_step->lam, 0);
+			AXPY(cws->nc, -1.0, qp_sol->t, 0, ws->sol_step->t, 0, ws->sol_step->t, 0);
+			if(ws->mask_constr)
+				{
+				// mask out disregarded constraints
+				//for(ii=0; ii<=N; ii++)
+				//	VECMUL(2*ns[ii], qp->d_mask+ii, 2*nb[ii]+2*ng[ii], ws->sol_step->ux+ii, nu[ii]+nx[ii], ws->sol_step->ux+ii, nu[ii]+nx[ii]);
+				VECMUL(cws->nc, qp->d_mask, 0, ws->sol_step->t, 0, ws->sol_step->t, 0);
+				VECMUL(cws->nc, qp->d_mask, 0, ws->sol_step->lam, 0, ws->sol_step->lam, 0);
+				}
+
+			// alpha
+			COMPUTE_ALPHA_QP(cws);
+			if(kk+1<ws->stat_max)
+				{
+				stat[stat_m*(kk+1)+4] = cws->alpha_prim;
+				stat[stat_m*(kk+1)+5] = cws->alpha_dual;
+				}
+
+			// conditional Mehrotra's predictor-corrector
+			if(arg->cond_pred_corr==1)
 				{
 
-				// centering direction
-				COMPUTE_CENTERING_QP(cws);
-				if(ws->mask_constr)
-					{
-					// mask out disregarded constraints
-					VECMUL(cws->nc, qp->d_mask, 0, ws->res->res_m, 0, ws->res->res_m, 0);
-					}
+				// save mu_aff (from prediction sol_step)
+				mu_aff0 = cws->mu_aff;
 
-				// solve kkt
-				OCP_QP_SOLVE_KKT_STEP(ws->qp_step, ws->sol_step, arg, ws);
-				// compute step
-				AXPY(cws->nv, -1.0, qp_sol->ux, 0, ws->sol_step->ux, 0, ws->sol_step->ux, 0);
-				AXPY(cws->ne, -1.0, qp_sol->pi, 0, ws->sol_step->pi, 0, ws->sol_step->pi, 0);
-				AXPY(cws->nc, -1.0, qp_sol->lam, 0, ws->sol_step->lam, 0, ws->sol_step->lam, 0);
-				AXPY(cws->nc, -1.0, qp_sol->t, 0, ws->sol_step->t, 0, ws->sol_step->t, 0);
-				if(ws->mask_constr)
-					{
-					// mask out disregarded constraints
-					//for(ii=0; ii<=N; ii++)
-					//	VECMUL(2*ns[ii], qp->d_mask+ii, 2*nb[ii]+2*ng[ii], ws->sol_step->ux+ii, nu[ii]+nx[ii], ws->sol_step->ux+ii, nu[ii]+nx[ii]);
-					VECMUL(cws->nc, qp->d_mask, 0, ws->sol_step->t, 0, ws->sol_step->t, 0);
-					VECMUL(cws->nc, qp->d_mask, 0, ws->sol_step->lam, 0, ws->sol_step->lam, 0);
-					}
+				// compute mu for predictor-corrector-centering
+				COMPUTE_MU_AFF_QP(cws);
 
-				// alpha
-				COMPUTE_ALPHA_QP(cws);
-				if(kk+1<ws->stat_max)
+	//			if(cws->mu_aff > 2.0*cws->mu)
+				if(cws->mu_aff > 2.0*mu_aff0)
 					{
-					stat[stat_m*(kk+1)+3] = cws->alpha_prim;
-					stat[stat_m*(kk+1)+4] = cws->alpha_dual;
+
+					// centering direction
+					COMPUTE_CENTERING_QP(cws);
+					if(ws->mask_constr)
+						{
+						// mask out disregarded constraints
+						VECMUL(cws->nc, qp->d_mask, 0, ws->res->res_m, 0, ws->res->res_m, 0);
+						}
+
+					// solve kkt
+					OCP_QP_SOLVE_KKT_STEP(ws->qp_step, ws->sol_step, arg, ws);
+					// compute step
+					AXPY(cws->nv, -1.0, qp_sol->ux, 0, ws->sol_step->ux, 0, ws->sol_step->ux, 0);
+					AXPY(cws->ne, -1.0, qp_sol->pi, 0, ws->sol_step->pi, 0, ws->sol_step->pi, 0);
+					AXPY(cws->nc, -1.0, qp_sol->lam, 0, ws->sol_step->lam, 0, ws->sol_step->lam, 0);
+					AXPY(cws->nc, -1.0, qp_sol->t, 0, ws->sol_step->t, 0, ws->sol_step->t, 0);
+					if(ws->mask_constr)
+						{
+						// mask out disregarded constraints
+						//for(ii=0; ii<=N; ii++)
+						//	VECMUL(2*ns[ii], qp->d_mask+ii, 2*nb[ii]+2*ng[ii], ws->sol_step->ux+ii, nu[ii]+nx[ii], ws->sol_step->ux+ii, nu[ii]+nx[ii]);
+						VECMUL(cws->nc, qp->d_mask, 0, ws->sol_step->t, 0, ws->sol_step->t, 0);
+						VECMUL(cws->nc, qp->d_mask, 0, ws->sol_step->lam, 0, ws->sol_step->lam, 0);
+						}
+
+					// alpha
+					COMPUTE_ALPHA_QP(cws);
+					if(kk+1<ws->stat_max)
+						{
+						stat[stat_m*(kk+1)+4] = cws->alpha_prim;
+						stat[stat_m*(kk+1)+5] = cws->alpha_dual;
+						}
+
 					}
 
 				}
+
 			}
 
 		}
@@ -2208,7 +2407,7 @@ void OCP_QP_IPM_DELTA_STEP(int kk, struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol,
 			VECMUL(cws->nc, qp->d_mask, 0, ws->sol_step->lam, 0, ws->sol_step->lam, 0);
 			}
 		if(kk+1<ws->stat_max)
-			stat[stat_m*(kk+1)+12] = 0;
+			stat[stat_m*(kk+1)+13] = ws->last_lq_fact; //0;
 		}
 	else if(ws->lq_fact==1 & force_lq==0)
 		{
@@ -2241,7 +2440,7 @@ void OCP_QP_IPM_DELTA_STEP(int kk, struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol,
 		itref_qp_norm[3] = ws->res_itref->res_max[3];
 
 		if(kk+1<ws->stat_max)
-			stat[stat_m*(kk+1)+12] = 0;
+			stat[stat_m*(kk+1)+13] = ws->last_lq_fact; //0;
 
 		// inaccurate factorization: switch to lq
 		if(
@@ -2271,7 +2470,7 @@ void OCP_QP_IPM_DELTA_STEP(int kk, struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol,
 			force_lq = 1;
 
 			if(kk+1<ws->stat_max)
-				stat[stat_m*(kk+1)+12] = 1;
+				stat[stat_m*(kk+1)+13] = ws->last_lq_fact; //1;
 
 			}
 
@@ -2289,7 +2488,7 @@ void OCP_QP_IPM_DELTA_STEP(int kk, struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol,
 			VECMUL(cws->nc, qp->d_mask, 0, ws->sol_step->lam, 0, ws->sol_step->lam, 0);
 			}
 		if(kk+1<ws->stat_max)
-			stat[stat_m*(kk+1)+12] = 1;
+			stat[stat_m*(kk+1)+13] = ws->last_lq_fact; //1;
 
 		}
 
@@ -2298,17 +2497,16 @@ void OCP_QP_IPM_DELTA_STEP(int kk, struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol,
 		{
 		if(kk+1<ws->stat_max)
 			{
-			stat[stat_m*(kk+1)+15] = 0.0;
 			stat[stat_m*(kk+1)+16] = 0.0;
 			stat[stat_m*(kk+1)+17] = 0.0;
 			stat[stat_m*(kk+1)+18] = 0.0;
+			stat[stat_m*(kk+1)+19] = 0.0;
 			}
 		}
 	else
 		{
-		for(itref0=0; itref0<arg->itref_pred_max; itref0++)
+		if (!(ws->lq_fact == 1 & force_lq == 0)) // skip residual evaluation in case LQ-fallback is active but not triggered.
 			{
-
 			OCP_QP_RES_COMPUTE_LIN(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_workspace);
 			//if(ws->mask_constr)
 			//	{
@@ -2323,21 +2521,22 @@ void OCP_QP_IPM_DELTA_STEP(int kk, struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol,
 			itref_qp_norm[1] = ws->res_itref->res_max[1];
 			itref_qp_norm[2] = ws->res_itref->res_max[2];
 			itref_qp_norm[3] = ws->res_itref->res_max[3];
-			if(kk+1<ws->stat_max)
-				{
-				stat[stat_m*(kk+1)+15] = itref_qp_norm[0];
-				stat[stat_m*(kk+1)+16] = itref_qp_norm[1];
-				stat[stat_m*(kk+1)+17] = itref_qp_norm[2];
-				stat[stat_m*(kk+1)+18] = itref_qp_norm[3];
-				}
+			}
 
-			if(itref0==0)
-				{
-				itref_qp_norm0[0] = itref_qp_norm[0];
-				itref_qp_norm0[1] = itref_qp_norm[1];
-				itref_qp_norm0[2] = itref_qp_norm[2];
-				itref_qp_norm0[3] = itref_qp_norm[3];
-				}
+		if(kk+1<ws->stat_max)
+			{
+			stat[stat_m*(kk+1)+16] = itref_qp_norm[0];
+			stat[stat_m*(kk+1)+17] = itref_qp_norm[1];
+			stat[stat_m*(kk+1)+18] = itref_qp_norm[2];
+			stat[stat_m*(kk+1)+19] = itref_qp_norm[3];
+			}
+
+		REAL max_itref_qp_norm = itref_qp_norm[0]>itref_qp_norm[1] ? itref_qp_norm[0] : itref_qp_norm[1];
+		max_itref_qp_norm = itref_qp_norm[2]>max_itref_qp_norm ? itref_qp_norm[2] : max_itref_qp_norm;
+		max_itref_qp_norm = itref_qp_norm[3]>max_itref_qp_norm ? itref_qp_norm[3] : max_itref_qp_norm;
+
+		for(itref0=0; itref0<arg->itref_pred_max; itref0++)
+			{
 
 			if( \
 					(itref_qp_norm[0]<1e0*arg->res_g_max | itref_qp_norm[0]<1e-3*ws->res->res_max[0]) & \
@@ -2368,9 +2567,12 @@ void OCP_QP_IPM_DELTA_STEP(int kk, struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol,
 			for(ii=0; ii<=N; ii++)
 				AXPY(2*nb[ii]+2*ng[ii]+2*ns[ii], 1.0, ws->sol_itref->t+ii, 0, ws->sol_step->t+ii, 0, ws->sol_step->t+ii, 0);
 
-			}
-		if(itref0==arg->itref_pred_max)
-			{
+			itref_qp_norm0[0] = itref_qp_norm[0];
+			itref_qp_norm0[1] = itref_qp_norm[1];
+			itref_qp_norm0[2] = itref_qp_norm[2];
+			itref_qp_norm0[3] = itref_qp_norm[3];
+			REAL max_itref_qp_norm0 = max_itref_qp_norm;
+
 			OCP_QP_RES_COMPUTE_LIN(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_workspace);
 			//if(ws->mask_constr)
 			//	{
@@ -2387,21 +2589,61 @@ void OCP_QP_IPM_DELTA_STEP(int kk, struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol,
 			itref_qp_norm[3] = ws->res_itref->res_max[3];
 			if(kk+1<ws->stat_max)
 				{
-				stat[stat_m*(kk+1)+15] = itref_qp_norm[0];
-				stat[stat_m*(kk+1)+16] = itref_qp_norm[1];
-				stat[stat_m*(kk+1)+17] = itref_qp_norm[2];
-				stat[stat_m*(kk+1)+18] = itref_qp_norm[3];
+				stat[stat_m*(kk+1)+16] = itref_qp_norm[0];
+				stat[stat_m*(kk+1)+17] = itref_qp_norm[1];
+				stat[stat_m*(kk+1)+18] = itref_qp_norm[2];
+				stat[stat_m*(kk+1)+19] = itref_qp_norm[3];
 				}
+
+			REAL max_itref_qp_norm = itref_qp_norm[0]>itref_qp_norm[1] ? itref_qp_norm[0] : itref_qp_norm[1];
+			max_itref_qp_norm = itref_qp_norm[2]>max_itref_qp_norm ? itref_qp_norm[2] : max_itref_qp_norm;
+			max_itref_qp_norm = itref_qp_norm[3]>max_itref_qp_norm ? itref_qp_norm[3] : max_itref_qp_norm;
+
+			if(max_itref_qp_norm>=max_itref_qp_norm0) // last itref step actually made worse
+				{
+				// remove last itref step
+				for(ii=0; ii<=N; ii++)
+					AXPY(nu[ii]+nx[ii]+2*ns[ii], -1.0, ws->sol_itref->ux+ii, 0, ws->sol_step->ux+ii, 0, ws->sol_step->ux+ii, 0);
+				for(ii=0; ii<N; ii++)
+					AXPY(nx[ii+1], -1.0, ws->sol_itref->pi+ii, 0, ws->sol_step->pi+ii, 0, ws->sol_step->pi+ii, 0);
+				for(ii=0; ii<=N; ii++)
+					AXPY(2*nb[ii]+2*ng[ii]+2*ns[ii], -1.0, ws->sol_itref->lam+ii, 0, ws->sol_step->lam+ii, 0, ws->sol_step->lam+ii, 0);
+				for(ii=0; ii<=N; ii++)
+					AXPY(2*nb[ii]+2*ng[ii]+2*ns[ii], -1.0, ws->sol_itref->t+ii, 0, ws->sol_step->t+ii, 0, ws->sol_step->t+ii, 0);
+
+				// restore norm of lin residuals
+				itref_qp_norm[0] = itref_qp_norm0[0];
+				itref_qp_norm[1] = itref_qp_norm0[1];
+				itref_qp_norm[2] = itref_qp_norm0[2];
+				itref_qp_norm[3] = itref_qp_norm0[3];
+				if(kk+1<ws->stat_max)
+					{
+					ws->stat[ws->stat_m*(kk+1)+16] = itref_qp_norm[0];
+					ws->stat[ws->stat_m*(kk+1)+17] = itref_qp_norm[1];
+					ws->stat[ws->stat_m*(kk+1)+18] = itref_qp_norm[2];
+					ws->stat[ws->stat_m*(kk+1)+19] = itref_qp_norm[3];
+					}
+				break;
+				}
+
 			}
+
 		}
 
+	ws->npd_reg_hess_sum += ws->npd_reg_hess;
 	if(kk+1<ws->stat_max)
-		stat[stat_m*(kk+1)+13] = itref0;
+		{
+		stat[stat_m*(kk+1)+14] = itref0;
+		stat[stat_m*(kk+1)+20] = ws->npd_reg_hess;
+		}
 
 	// alpha
 	COMPUTE_ALPHA_QP(cws);
 	if(kk+1<ws->stat_max)
-		stat[stat_m*(kk+1)+0] = cws->alpha;
+		{
+		stat[stat_m*(kk+1)+0] = cws->alpha_prim;
+		stat[stat_m*(kk+1)+1] = cws->alpha_dual;
+		}
 
 	// Mehrotra's predictor-corrector
 	if(arg->pred_corr==1)
@@ -2409,80 +2651,125 @@ void OCP_QP_IPM_DELTA_STEP(int kk, struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol,
 		// mu_aff
 		COMPUTE_MU_AFF_QP(cws);
 		if(kk+1<ws->stat_max)
-			stat[stat_m*(kk+1)+1] = cws->mu_aff;
+			stat[stat_m*(kk+1)+2] = cws->mu_aff;
 
 		tmp = cws->mu_aff/cws->mu;
 		cws->sigma = tmp*tmp*tmp;
+		//cws->sigma = tmp*tmp*tmp<1.0 ? tmp*tmp*tmp : 1.0;
 		if(kk+1<ws->stat_max)
-			stat[stat_m*(kk+1)+2] = cws->sigma;
+			stat[stat_m*(kk+1)+3] = cws->sigma;
 
-		COMPUTE_CENTERING_CORRECTION_QP(cws);
-		if(ws->mask_constr)
+		int long_aff_step = cws->alpha_prim>=0.75 && cws->alpha_dual>=0.75;
+
+		// Mehrotra probing
+		if( arg->mehr_prob==2 || \
+		   (arg->mehr_prob==1 && ws->npd_reg_hess)  || \
+		   (arg->mehr_prob==3 && ( ws->npd_reg_hess || ( (kk<6 || ws->npd_reg_hess_sum>0) && !long_aff_step ) ) ) \
+		  )
 			{
-			// mask out disregarded constraints
-			VECMUL(cws->nc, qp->d_mask, 0, ws->res->res_m, 0, ws->res->res_m, 0);
+
+			// centering direction
+			COMPUTE_CENTERING_QP(cws);
+			if(ws->mask_constr)
+				{
+				// mask out disregarded constraints
+				VECMUL(cws->nc, qp->d_mask, 0, ws->res->res_m, 0, ws->res->res_m, 0);
+				}
+
+			// solve kkt
+			ws->use_Pb = 1;
+			OCP_QP_SOLVE_KKT_STEP(ws->qp_step, ws->sol_step, arg, ws);
+			if(ws->mask_constr)
+				{
+				// mask out disregarded constraints
+				//for(ii=0; ii<=N; ii++)
+				//	VECMUL(2*ns[ii], qp->d_mask+ii, 2*nb[ii]+2*ng[ii], ws->sol_step->ux+ii, nu[ii]+nx[ii], ws->sol_step->ux+ii, nu[ii]+nx[ii]);
+				VECMUL(cws->nc, qp->d_mask, 0, ws->sol_step->t, 0, ws->sol_step->t, 0);
+				VECMUL(cws->nc, qp->d_mask, 0, ws->sol_step->lam, 0, ws->sol_step->lam, 0);
+				}
+
+			// alpha
+			COMPUTE_ALPHA_QP(cws);
+			if(kk+1<ws->stat_max)
+				{
+				stat[stat_m*(kk+1)+4] = cws->alpha_prim;
+				stat[stat_m*(kk+1)+5] = cws->alpha_dual;
+				}
+
 			}
-
-		// fact and solve kkt
-		ws->use_Pb = 1;
-		OCP_QP_SOLVE_KKT_STEP(ws->qp_step, ws->sol_step, arg, ws);
-		if(ws->mask_constr)
-			{
-			// mask out disregarded constraints
-			//for(ii=0; ii<=N; ii++)
-			//	VECMUL(2*ns[ii], qp->d_mask+ii, 2*nb[ii]+2*ng[ii], ws->sol_step->ux+ii, nu[ii]+nx[ii], ws->sol_step->ux+ii, nu[ii]+nx[ii]);
-			VECMUL(cws->nc, qp->d_mask, 0, ws->sol_step->t, 0, ws->sol_step->t, 0);
-			VECMUL(cws->nc, qp->d_mask, 0, ws->sol_step->lam, 0, ws->sol_step->lam, 0);
-			}
-
-		// alpha
-		COMPUTE_ALPHA_QP(cws);
-		if(kk+1<ws->stat_max)
-			{
-			stat[stat_m*(kk+1)+3] = cws->alpha_prim;
-			stat[stat_m*(kk+1)+4] = cws->alpha_dual;
-			}
-
-		// conditional Mehrotra's predictor-corrector
-		if(arg->cond_pred_corr==1)
+		else
 			{
 
-			// save mu_aff (from prediction step)
-			mu_aff0 = cws->mu_aff;
+			COMPUTE_CENTERING_CORRECTION_QP(cws); // TODO restore !!!!!!!!!!!!!
+			//COMPUTE_CENTERING_QP(cws);
+			if(ws->mask_constr)
+				{
+				// mask out disregarded constraints
+				VECMUL(cws->nc, qp->d_mask, 0, ws->res->res_m, 0, ws->res->res_m, 0);
+				}
 
-			// compute mu for predictor-corrector-centering
-			COMPUTE_MU_AFF_QP(cws);
+			// fact and solve kkt
+			ws->use_Pb = 1;
+			OCP_QP_SOLVE_KKT_STEP(ws->qp_step, ws->sol_step, arg, ws);
+			if(ws->mask_constr)
+				{
+				// mask out disregarded constraints
+				//for(ii=0; ii<=N; ii++)
+				//	VECMUL(2*ns[ii], qp->d_mask+ii, 2*nb[ii]+2*ng[ii], ws->sol_step->ux+ii, nu[ii]+nx[ii], ws->sol_step->ux+ii, nu[ii]+nx[ii]);
+				VECMUL(cws->nc, qp->d_mask, 0, ws->sol_step->t, 0, ws->sol_step->t, 0);
+				VECMUL(cws->nc, qp->d_mask, 0, ws->sol_step->lam, 0, ws->sol_step->lam, 0);
+				}
 
-//				if(cws->mu_aff > 2.0*cws->mu)
-			if(cws->mu_aff > 2.0*mu_aff0)
+			// alpha
+			COMPUTE_ALPHA_QP(cws);
+			if(kk+1<ws->stat_max)
+				{
+				stat[stat_m*(kk+1)+4] = cws->alpha_prim;
+				stat[stat_m*(kk+1)+5] = cws->alpha_dual;
+				}
+
+			// conditional Mehrotra's predictor-corrector
+			if(arg->cond_pred_corr==1)
 				{
 
-				// centering direction
-				COMPUTE_CENTERING_QP(cws);
-				if(ws->mask_constr)
-					{
-					// mask out disregarded constraints
-					VECMUL(cws->nc, qp->d_mask, 0, ws->res->res_m, 0, ws->res->res_m, 0);
-					}
+				// save mu_aff (from prediction step)
+				mu_aff0 = cws->mu_aff;
 
-				// solve kkt
-				ws->use_Pb = 1;
-				OCP_QP_SOLVE_KKT_STEP(ws->qp_step, ws->sol_step, arg, ws);
-				if(ws->mask_constr)
-					{
-					// mask out disregarded constraints
-					//for(ii=0; ii<=N; ii++)
-					//	VECMUL(2*ns[ii], qp->d_mask+ii, 2*nb[ii]+2*ng[ii], ws->sol_step->ux+ii, nu[ii]+nx[ii], ws->sol_step->ux+ii, nu[ii]+nx[ii]);
-					VECMUL(cws->nc, qp->d_mask, 0, ws->sol_step->t, 0, ws->sol_step->t, 0);
-					VECMUL(cws->nc, qp->d_mask, 0, ws->sol_step->lam, 0, ws->sol_step->lam, 0);
-					}
+				// compute mu for predictor-corrector-centering
+				COMPUTE_MU_AFF_QP(cws);
 
-				// alpha
-				COMPUTE_ALPHA_QP(cws);
-				if(kk+1<ws->stat_max)
+	//			if(cws->mu_aff > 2.0*cws->mu)
+				if(cws->mu_aff > 2.0*mu_aff0)
 					{
-					stat[stat_m*(kk+1)+3] = cws->alpha_prim;
-					stat[stat_m*(kk+1)+4] = cws->alpha_dual;
+
+					// centering direction
+					COMPUTE_CENTERING_QP(cws);
+					if(ws->mask_constr)
+						{
+						// mask out disregarded constraints
+						VECMUL(cws->nc, qp->d_mask, 0, ws->res->res_m, 0, ws->res->res_m, 0);
+						}
+
+					// solve kkt
+					ws->use_Pb = 1;
+					OCP_QP_SOLVE_KKT_STEP(ws->qp_step, ws->sol_step, arg, ws);
+					if(ws->mask_constr)
+						{
+						// mask out disregarded constraints
+						//for(ii=0; ii<=N; ii++)
+						//	VECMUL(2*ns[ii], qp->d_mask+ii, 2*nb[ii]+2*ng[ii], ws->sol_step->ux+ii, nu[ii]+nx[ii], ws->sol_step->ux+ii, nu[ii]+nx[ii]);
+						VECMUL(cws->nc, qp->d_mask, 0, ws->sol_step->t, 0, ws->sol_step->t, 0);
+						VECMUL(cws->nc, qp->d_mask, 0, ws->sol_step->lam, 0, ws->sol_step->lam, 0);
+						}
+
+					// alpha
+					COMPUTE_ALPHA_QP(cws);
+					if(kk+1<ws->stat_max)
+						{
+						stat[stat_m*(kk+1)+4] = cws->alpha_prim;
+						stat[stat_m*(kk+1)+5] = cws->alpha_dual;
+						}
+
 					}
 
 				}
@@ -2492,38 +2779,35 @@ void OCP_QP_IPM_DELTA_STEP(int kk, struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol,
 		iter_ref_step = 0;
 		if(arg->itref_corr_max>0)
 			{
+
+			OCP_QP_RES_COMPUTE_LIN(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_workspace);
+			//if(ws->mask_constr)
+			//	{
+			//	// mask out disregarded constraints
+			//	//for(ii=0; ii<=N; ii++)
+			//	//	VECMUL(2*ns[ii], qp->d_mask+ii, 2*nb[ii]+2*ng[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii]);
+			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_d, 0, ws->res_itref->res_d, 0);
+			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_m, 0, ws->res_itref->res_m, 0);
+			//	}
+			OCP_QP_RES_COMPUTE_INF_NORM(ws->res_itref);
+			itref_qp_norm[0] = ws->res_itref->res_max[0];
+			itref_qp_norm[1] = ws->res_itref->res_max[1];
+			itref_qp_norm[2] = ws->res_itref->res_max[2];
+			itref_qp_norm[3] = ws->res_itref->res_max[3];
+			if(kk+1<ws->stat_max)
+				{
+				stat[stat_m*(kk+1)+16] = itref_qp_norm[0];
+				stat[stat_m*(kk+1)+17] = itref_qp_norm[1];
+				stat[stat_m*(kk+1)+18] = itref_qp_norm[2];
+				stat[stat_m*(kk+1)+19] = itref_qp_norm[3];
+				}
+
+			REAL max_itref_qp_norm = itref_qp_norm[0]>itref_qp_norm[1] ? itref_qp_norm[0] : itref_qp_norm[1];
+			max_itref_qp_norm = itref_qp_norm[2]>max_itref_qp_norm ? itref_qp_norm[2] : max_itref_qp_norm;
+			max_itref_qp_norm = itref_qp_norm[3]>max_itref_qp_norm ? itref_qp_norm[3] : max_itref_qp_norm;
+
 			for(itref1=0; itref1<arg->itref_corr_max; itref1++)
 				{
-
-				OCP_QP_RES_COMPUTE_LIN(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_workspace);
-				//if(ws->mask_constr)
-				//	{
-				//	// mask out disregarded constraints
-				//	//for(ii=0; ii<=N; ii++)
-				//	//	VECMUL(2*ns[ii], qp->d_mask+ii, 2*nb[ii]+2*ng[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii]);
-				//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_d, 0, ws->res_itref->res_d, 0);
-				//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_m, 0, ws->res_itref->res_m, 0);
-				//	}
-				OCP_QP_RES_COMPUTE_INF_NORM(ws->res_itref);
-				itref_qp_norm[0] = ws->res_itref->res_max[0];
-				itref_qp_norm[1] = ws->res_itref->res_max[1];
-				itref_qp_norm[2] = ws->res_itref->res_max[2];
-				itref_qp_norm[3] = ws->res_itref->res_max[3];
-				if(kk+1<ws->stat_max)
-					{
-					stat[stat_m*(kk+1)+15] = itref_qp_norm[0];
-					stat[stat_m*(kk+1)+16] = itref_qp_norm[1];
-					stat[stat_m*(kk+1)+17] = itref_qp_norm[2];
-					stat[stat_m*(kk+1)+18] = itref_qp_norm[3];
-					}
-
-				if(itref1==0)
-					{
-					itref_qp_norm0[0] = itref_qp_norm[0];
-					itref_qp_norm0[1] = itref_qp_norm[1];
-					itref_qp_norm0[2] = itref_qp_norm[2];
-					itref_qp_norm0[3] = itref_qp_norm[3];
-					}
 
 				if( \
 						(itref_qp_norm[0]<1e0*arg->res_g_max | itref_qp_norm[0]<1e-3*ws->res->res_max[0]) & \
@@ -2555,9 +2839,12 @@ void OCP_QP_IPM_DELTA_STEP(int kk, struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol,
 				for(ii=0; ii<=N; ii++)
 					AXPY(2*nb[ii]+2*ng[ii]+2*ns[ii], 1.0, ws->sol_itref->t+ii, 0, ws->sol_step->t+ii, 0, ws->sol_step->t+ii, 0);
 
-				}
-			if(itref1==arg->itref_corr_max)
-				{
+				itref_qp_norm0[0] = itref_qp_norm[0];
+				itref_qp_norm0[1] = itref_qp_norm[1];
+				itref_qp_norm0[2] = itref_qp_norm[2];
+				itref_qp_norm0[3] = itref_qp_norm[3];
+				REAL max_itref_qp_norm0 = max_itref_qp_norm;
+
 				OCP_QP_RES_COMPUTE_LIN(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_workspace);
 				//if(ws->mask_constr)
 				//	{
@@ -2574,12 +2861,44 @@ void OCP_QP_IPM_DELTA_STEP(int kk, struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol,
 				itref_qp_norm[3] = ws->res_itref->res_max[3];
 				if(kk+1<ws->stat_max)
 					{
-					stat[stat_m*(kk+1)+15] = itref_qp_norm[0];
-					stat[stat_m*(kk+1)+16] = itref_qp_norm[1];
-					stat[stat_m*(kk+1)+17] = itref_qp_norm[2];
-					stat[stat_m*(kk+1)+18] = itref_qp_norm[3];
+					stat[stat_m*(kk+1)+16] = itref_qp_norm[0];
+					stat[stat_m*(kk+1)+17] = itref_qp_norm[1];
+					stat[stat_m*(kk+1)+18] = itref_qp_norm[2];
+					stat[stat_m*(kk+1)+19] = itref_qp_norm[3];
 					}
+
+				max_itref_qp_norm = itref_qp_norm[0]>itref_qp_norm[1] ? itref_qp_norm[0] : itref_qp_norm[1];
+				max_itref_qp_norm = itref_qp_norm[2]>max_itref_qp_norm ? itref_qp_norm[2] : max_itref_qp_norm;
+				max_itref_qp_norm = itref_qp_norm[3]>max_itref_qp_norm ? itref_qp_norm[3] : max_itref_qp_norm;
+
+				if(max_itref_qp_norm>=max_itref_qp_norm0) // last itref step actually made worse
+					{
+					// remove last itref step
+					for(ii=0; ii<=N; ii++)
+						AXPY(nu[ii]+nx[ii]+2*ns[ii], -1.0, ws->sol_itref->ux+ii, 0, ws->sol_step->ux+ii, 0, ws->sol_step->ux+ii, 0);
+					for(ii=0; ii<N; ii++)
+						AXPY(nx[ii+1], -1.0, ws->sol_itref->pi+ii, 0, ws->sol_step->pi+ii, 0, ws->sol_step->pi+ii, 0);
+					for(ii=0; ii<=N; ii++)
+						AXPY(2*nb[ii]+2*ng[ii]+2*ns[ii], -1.0, ws->sol_itref->lam+ii, 0, ws->sol_step->lam+ii, 0, ws->sol_step->lam+ii, 0);
+					for(ii=0; ii<=N; ii++)
+						AXPY(2*nb[ii]+2*ng[ii]+2*ns[ii], -1.0, ws->sol_itref->t+ii, 0, ws->sol_step->t+ii, 0, ws->sol_step->t+ii, 0);
+					// restore norm of lin residuals
+					itref_qp_norm[0] = itref_qp_norm0[0];
+					itref_qp_norm[1] = itref_qp_norm0[1];
+					itref_qp_norm[2] = itref_qp_norm0[2];
+					itref_qp_norm[3] = itref_qp_norm0[3];
+					if(kk+1<ws->stat_max)
+						{
+						ws->stat[ws->stat_m*(kk+1)+16] = itref_qp_norm[0];
+						ws->stat[ws->stat_m*(kk+1)+17] = itref_qp_norm[1];
+						ws->stat[ws->stat_m*(kk+1)+18] = itref_qp_norm[2];
+						ws->stat[ws->stat_m*(kk+1)+19] = itref_qp_norm[3];
+						}
+					break;
+					}
+
 				}
+
 			}
 
 		if(iter_ref_step)
@@ -2588,8 +2907,8 @@ void OCP_QP_IPM_DELTA_STEP(int kk, struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol,
 			COMPUTE_ALPHA_QP(cws);
 			if(kk+1<ws->stat_max)
 				{
-				stat[stat_m*(kk+1)+3] = cws->alpha_prim;
-				stat[stat_m*(kk+1)+4] = cws->alpha_dual;
+				stat[stat_m*(kk+1)+4] = cws->alpha_prim;
+				stat[stat_m*(kk+1)+5] = cws->alpha_dual;
 				}
 			}
 
@@ -2598,18 +2917,20 @@ void OCP_QP_IPM_DELTA_STEP(int kk, struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol,
 		{
 		if(kk+1<ws->stat_max)
 			{
-			stat[stat_m*(kk+1)+15] = 0.0;
 			stat[stat_m*(kk+1)+16] = 0.0;
 			stat[stat_m*(kk+1)+17] = 0.0;
 			stat[stat_m*(kk+1)+18] = 0.0;
+			stat[stat_m*(kk+1)+19] = 0.0;
 			}
 		}
 	if(kk+1<ws->stat_max)
-		stat[stat_m*(kk+1)+14] = itref1;
+		stat[stat_m*(kk+1)+15] = itref1;
 
 	// TODO step length computation
 
 	//
+	//d_ocp_qp_sol_print(qp_sol->dim, ws->sol_step);
+	//exit(1);
 	UPDATE_VAR_QP(cws);
 	if(ws->mask_constr)
 		{
@@ -2623,13 +2944,8 @@ void OCP_QP_IPM_DELTA_STEP(int kk, struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol,
 
 
 
-void OCP_QP_IPM_SOLVE(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP_QP_IPM_ARG *arg, struct OCP_QP_IPM_WS *ws)
+static int OCP_QP_IPM_MASK_IDXE(int kk, struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP_QP_IPM_ARG *arg, struct OCP_QP_IPM_WS *ws)
 	{
-
-#if 0
-	OCP_QP_DIM_PRINT(qp->dim);
-	OCP_QP_PRINT(qp->dim, qp);
-#endif
 
 	// dim
 	int N = qp->dim->N;
@@ -2638,10 +2954,233 @@ void OCP_QP_IPM_SOLVE(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP_Q
 	int *nb = qp->dim->nb;
 	int *ng = qp->dim->ng;
 	int *ns = qp->dim->ns;
+	int *nbue = qp->dim->nbue;
+	int *nbxe = qp->dim->nbxe;
+	int *nge = qp->dim->nge;
 
 	struct CORE_QP_IPM_WORKSPACE *cws = ws->core_workspace;
 
-	int kk, ii;
+	int newres = 0;
+
+	int ss, jj;
+
+#if 0
+printf("\niter %d t\n", kk);
+for(int ii=0; ii<2*nb[0]+2*ng[0]; ii++)
+	printf(" %e", BLASFEO_DVECEL(&qp_sol->t[0], ii));
+printf("\niter %d lam\n", kk);
+for(int ii=0; ii<2*nb[0]+2*ng[0]; ii++)
+	printf(" %e", BLASFEO_DVECEL(&qp_sol->lam[0], ii));
+printf("\niter %d dlam\n", kk);
+for(int ii=0; ii<nb[0]+ng[0]; ii++)
+	printf(" %e", BLASFEO_DVECEL(&qp_sol->lam[0], ii)-BLASFEO_DVECEL(&qp_sol->lam[0], nb[0]+ng[0]+ii));
+printf("\niter %d res_m\n", kk);
+for(int ii=0; ii<2*nb[0]+2*ng[0]; ii++)
+	printf(" %e", BLASFEO_DVECEL(&ws->res->res_m[0], ii));
+printf("\n");
+#endif
+
+#if 0
+printf("\niter %d t\n", kk);
+for(int ii=0; ii<2*nb[N]+2*ng[N]; ii++)
+	printf(" %e", BLASFEO_DVECEL(&qp_sol->t[N], ii));
+printf("\niter %d lam\n", kk);
+for(int ii=0; ii<2*nb[N]+2*ng[N]; ii++)
+	printf(" %e", BLASFEO_DVECEL(&qp_sol->lam[N], ii));
+printf("\niter %d dlam\n", kk);
+for(int ii=0; ii<nb[N]+ng[N]; ii++)
+	printf(" %e", BLASFEO_DVECEL(&qp_sol->lam[N], ii)-BLASFEO_DVECEL(&qp_sol->lam[N], nb[N]+ng[N]+ii));
+printf("\niter %d res_d\n", kk);
+for(int ii=0; ii<2*nb[N]+2*ng[N]; ii++)
+	printf(" %e", BLASFEO_DVECEL(&ws->res->res_d[N], ii));
+printf("\niter %d res_m\n", kk);
+for(int ii=0; ii<2*nb[N]+2*ng[N]; ii++)
+	printf(" %e", BLASFEO_DVECEL(&ws->res->res_m[N], ii));
+printf("\n");
+#endif
+
+	int *ptr_d_mask_idxe = ws->d_mask_idxe;
+	for(ss=0; ss<=N; ss++)
+		{
+		int nb0 = nb[ss];
+		int ng0 = ng[ss];
+		int nie0 = nbue[ss]+nbxe[ss]+nge[ss];
+		REAL *ptr_d_mask = qp->d_mask[ss].pa;
+		REAL *ptr_m = qp->m[ss].pa;
+		REAL *ptr_lam = qp_sol->lam[ss].pa;
+		REAL *ptr_t = qp_sol->t[ss].pa;
+		REAL *ptr_res_m = ws->res->res_m[ss].pa;
+		REAL *ptr_res_d = ws->res->res_d[ss].pa;
+		for(jj=0; jj<nie0; jj++)
+			{
+			int ll = qp->idxe[ss][jj];
+			if(ptr_d_mask[ll]*ptr_d_mask[nb0+ng0+ll]==1.0)
+				{
+				if(ptr_res_m[ll]<1e-4 && ptr_res_m[nb0+ng0+ll]<1e-4) //if(qp_res_max[3]<1e-4)
+					{
+					newres = 1;
+					REAL dlam = ptr_lam[ll]-ptr_lam[nb0+ng0+ll];
+					if(dlam>0.0) // active at lower, mask upper
+						{
+						// shift upper
+						//BLASFEO_DVECEL(qp->d+ss, nb0+ng[ss]+ll) = BLASFEO_DVECEL(&d_orig, nb0+ng[ss]+ll) + 1e-6;
+						ptr_d_mask[nb0+ng0+ll] = 0.0;
+						ptr_lam[ll] = dlam;
+						ptr_lam[nb0+ng0+ll] = 1e-16;
+						ptr_t[nb0+ng0+ll] = 1e-8; // TODO this has an effect on the code !!!!!!!
+						ptr_res_m[ll] = dlam*ptr_t[ll] - ptr_m[ll];
+						ptr_res_m[nb0+ng0+ll] = 0.0;
+						ptr_res_d[nb0+ng0+ll] = 0.0;
+						}
+					else // active at upper, mask lower
+						{
+						// shift lower
+						//BLASFEO_DVECEL(qp->d+ss, ll) = BLASFEO_DVECEL(&d_orig, ll) - 1e-6;
+						//BLASFEO_DVECEL(qp->d+ss, ll) = BLASFEO_DVECEL(&d_orig, ll) - 1e-6;
+						ptr_d_mask[ll] = 0.0;
+						ptr_lam[ll] = 1e-16;
+						ptr_lam[nb0+ng0+ll] = - dlam;
+						ptr_t[ll] = 1e-8; // TODO this has an effect on the code !!!!!!!
+						ptr_res_m[ll] = 0.0;
+						ptr_res_m[nb0+ng0+ll] = - dlam*ptr_t[nb0+ng0+ll] - ptr_m[nb0+ng0+ll];
+						ptr_res_d[ll] = 0.0;
+						}
+					ws->mask_constr = 1;
+					ws->res_workspace->mask_constr = 1;
+					cws->nc_mask -= 1;
+					REAL nc_mask_inv = 1.0/cws->nc_mask;
+					cws->nc_mask_inv = nc_mask_inv;
+					ws->res_workspace->nc_mask_inv = nc_mask_inv;
+					}
+				}
+			else
+				{
+				if(ptr_d_mask[ll]==0.0) // lower masked out, active at upper
+					{
+					if(ptr_d_mask_idxe[jj]&0x1 && ptr_t[nb0+ng0+ll]>1e-4)
+						{
+						newres = 1;
+						//printf("\nloosening at upper\n");
+						ptr_d_mask[ll] = 1.0; // unmask lower
+						ptr_lam[ll] = 1e-1;
+						ptr_lam[nb0+ng0+ll] += 1e-1;
+
+						REAL dist = ptr_t[nb0+ng0+ll] - ptr_res_d[nb0+ng0+ll];
+
+						ptr_t[ll] = 1e-1; //ptr_t[nb0+ng0+ll];
+						//ptr_t[nb0+ng0+ll] = 1e-1;
+						ptr_res_m[nb0+ng0+ll] = ptr_lam[nb0+ng0+ll]*ptr_t[nb0+ng0+ll] - ptr_m[nb0+ng0+ll];
+						ptr_res_m[ll] = ptr_lam[ll]*ptr_t[ll] - ptr_m[ll];
+						//ptr_res_m[ll] = ptr_res_m[nb0+ng0+ll];
+						//ptr_t[ll] = (ptr_res_m[ll] + ptr_m[ll]) / ptr_lam[ll];
+
+						//ptr_res_d[nb0+ng0+ll] = - dist + ptr_t[nb0+ng0+ll];
+						ptr_res_d[ll] = dist + ptr_t[ll];
+
+						cws->nc_mask += 1;
+						REAL nc_mask_inv = 1.0/cws->nc_mask;
+						cws->nc_mask_inv = nc_mask_inv;
+						ws->res_workspace->nc_mask_inv = nc_mask_inv;
+						}
+					}
+				else // upper masked out, active at lower
+					{
+					if(ptr_d_mask_idxe[jj]&0x2 && ptr_t[ll]>1e-4)
+						{
+						newres = 1;
+						//printf("\nloosening at lower\n");
+						ptr_d_mask[nb0+ng0+ll] = 1.0; // unmask upper
+						ptr_lam[nb0+ng0+ll] = 1e-1;
+						ptr_lam[ll] += 1e-1;
+
+						REAL dist = ptr_res_d[ll] - ptr_t[ll];
+
+						ptr_t[nb0+ng0+ll] = 1e-1; //ptr_t[ll];
+						//ptr_t[ll] = 1e-1;
+						ptr_res_m[ll] = ptr_lam[ll]*ptr_t[ll] - ptr_m[ll];
+						ptr_res_m[nb0+ng0+ll] = ptr_lam[nb0+ng0+ll]*ptr_t[nb0+ng0+ll] - ptr_m[nb0+ng0+ll];
+						//ptr_res_m[nb0+ng0+ll] = ptr_res_m[ll];
+						//ptr_t[nb0+ng0+ll] = (ptr_res_m[nb0+ng0+ll] + ptr_m[nb0+ng0+ll]) / ptr_lam[nb0+ng0+ll];
+
+						//ptr_res_d[ll] = dist + ptr_t[ll];
+						ptr_res_d[nb0+ng0+ll] = - dist + ptr_t[nb0+ng0+ll];
+
+						cws->nc_mask += 1;
+						REAL nc_mask_inv = 1.0/cws->nc_mask;
+						cws->nc_mask_inv = nc_mask_inv;
+						ws->res_workspace->nc_mask_inv = nc_mask_inv;
+						}
+					}
+				}
+			}
+		ptr_d_mask_idxe += nie0;
+		}
+
+#if 0
+printf("\niter %d t\n", kk);
+for(int ii=0; ii<2*nb[0]+2*ng[0]; ii++)
+	printf(" %e", BLASFEO_DVECEL(&qp_sol->t[0], ii));
+printf("\niter %d lam\n", kk);
+for(int ii=0; ii<2*nb[0]+2*ng[0]; ii++)
+	printf(" %e", BLASFEO_DVECEL(&qp_sol->lam[0], ii));
+printf("\niter %d dlam\n", kk);
+for(int ii=0; ii<nb[0]+ng[0]; ii++)
+	printf(" %e", BLASFEO_DVECEL(&qp_sol->lam[0], ii)-BLASFEO_DVECEL(&qp_sol->lam[0], nb[0]+ng[0]+ii));
+printf("\niter %d res_m\n", kk);
+for(int ii=0; ii<2*nb[0]+2*ng[0]; ii++)
+	printf(" %e", BLASFEO_DVECEL(&ws->res->res_m[0], ii));
+printf("\n");
+#endif
+
+#if 0
+printf("\niter %d t\n", kk);
+for(int ii=0; ii<2*nb[N]+2*ng[N]; ii++)
+	printf(" %e", BLASFEO_DVECEL(&qp_sol->t[N], ii));
+printf("\niter %d lam\n", kk);
+for(int ii=0; ii<2*nb[N]+2*ng[N]; ii++)
+	printf(" %e", BLASFEO_DVECEL(&qp_sol->lam[N], ii));
+printf("\niter %d dlam\n", kk);
+for(int ii=0; ii<nb[N]+ng[N]; ii++)
+	printf(" %e", BLASFEO_DVECEL(&qp_sol->lam[N], ii)-BLASFEO_DVECEL(&qp_sol->lam[N], nb[N]+ng[N]+ii));
+printf("\niter %d res_d\n", kk);
+for(int ii=0; ii<2*nb[N]+2*ng[N]; ii++)
+	printf(" %e", BLASFEO_DVECEL(&ws->res->res_d[N], ii));
+printf("\niter %d res_m\n", kk);
+for(int ii=0; ii<2*nb[N]+2*ng[N]; ii++)
+	printf(" %e", BLASFEO_DVECEL(&ws->res->res_m[N], ii));
+printf("\n");
+#endif
+
+	return newres;
+
+	}
+
+
+
+void OCP_QP_IPM_SOLVE(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP_QP_IPM_ARG *arg, struct OCP_QP_IPM_WS *ws)
+	{
+
+#if 0
+	OCP_QP_DIM_PRINT(qp->dim);
+	OCP_QP_PRINT(qp->dim, qp);
+#endif
+
+	ws->status = IN_PROGRESS;
+
+	// dim
+	int N = qp->dim->N;
+	int *nx = qp->dim->nx;
+	int *nu = qp->dim->nu;
+	int *nb = qp->dim->nb;
+	int *ng = qp->dim->ng;
+	int *ns = qp->dim->ns;
+	int *nbxe = qp->dim->nbxe;
+	int *nbue = qp->dim->nbue;
+	int *nge = qp->dim->nge;
+
+	struct CORE_QP_IPM_WORKSPACE *cws = ws->core_workspace;
+
+	int kk, ii, ss;
 	REAL mu;
 
 	REAL *stat = ws->stat;
@@ -2654,13 +3193,23 @@ void OCP_QP_IPM_SOLVE(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP_Q
 	cws->t_min_inv = arg->t_min>0 ? 1.0/arg->t_min : 1e30;
 	cws->tau_min = arg->tau_min;
 	cws->split_step = arg->split_step;
+	cws->m_safe = arg->m_safe;
 	cws->t_lam_min = arg->t_lam_min;
+
+	// alias qp
+	//cws->m = qp->m->pa;
+	for(ii=0; ii<cws->nc; ii++)
+		{
+		cws->m[ii] = qp->m->pa[ii]*qp->d_mask->pa[ii];
+		}
 
 	// alias qp vectors into qp_sol
 	cws->v = qp_sol->ux->pa;
 	cws->pi = qp_sol->pi->pa;
 	cws->lam = qp_sol->lam->pa;
 	cws->t = qp_sol->t->pa;
+
+	//cws->d_mask = qp->d_mask->pa;
 
 	// alias members of qp_step
 	ws->qp_step->dim = qp->dim;
@@ -2701,6 +3250,12 @@ void OCP_QP_IPM_SOLVE(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP_Q
 		ws->use_hess_fact[ii] = 0;
 	ws->use_Pb = 0;
 	ws->valid_ric_vec = 0;
+	ws->npd_hess = 0;
+	ws->last_lq_fact = 0;
+	ws->npd_reg_hess_sum = 0;
+
+	// initialize primal regularization
+	ws->preg_last = arg->reg_prim;
 
 	// set local flags
 	int updated_fact = 0; // flag whether the factorization is updated with the current solution iterate
@@ -2734,10 +3289,36 @@ void OCP_QP_IPM_SOLVE(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP_Q
 		{
 		mask_unconstr = 0;
 		cws->nc_mask = nc_mask;
-		cws->nc_mask_inv = 1.0/nc_mask;
-		ws->res_workspace->nc_mask_inv = 1.0/nc_mask;
+		REAL nc_mask_inv = 1.0/nc_mask;
+		cws->nc_mask_inv = nc_mask_inv;
+		ws->res_workspace->nc_mask_inv = nc_mask_inv;
 		}
 	ws->res_workspace->valid_nc_mask = 1; // set to avoid mask_constr and nc_mask_inv recomputation in res
+
+	// initialize d_mask_idxe
+	{
+	int *ptr_d_mask_idxe = ws->d_mask_idxe;
+	for(ss=0; ss<=N; ss++)
+		{
+		int nb0 = nb[ss];
+		int ng0 = ng[ss];
+		int nie0 = nbue[ss]+nbxe[ss]+nge[ss];
+		REAL *ptr_d_mask = qp->d_mask[ss].pa;
+		//printf("d_mask_idxe[%d]:", ss);
+		for(ii=0; ii<nie0; ii++)
+			{
+			int jj = qp->idxe[ss][ii];
+			ptr_d_mask_idxe[ii] = 0;
+			if(ptr_d_mask[jj]==1.0)
+				ptr_d_mask_idxe[ii] |= 0x1;
+			if(ptr_d_mask[nb0+ng0+jj]==1.0)
+				ptr_d_mask_idxe[ii] |= 0x2;
+			//printf(" %d", ptr_d_mask_idxe[ii]);
+			}
+		//printf("\n");
+		ptr_d_mask_idxe += nie0;
+		}
+	}
 
 
 	// no constraints
@@ -2749,9 +3330,7 @@ void OCP_QP_IPM_SOLVE(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP_Q
 		if(arg->comp_res_exit)
 			{
 			OCP_QP_RES_COMPUTE(qp, qp_sol, ws->res, ws->res_workspace);
-			// XXX no constraints, so no mask
 			OCP_QP_RES_COMPUTE_INF_NORM(ws->res);
-			//ws->res->res_mu = ws->res->res_mu_sum * cws->nc_mask_inv;
 			cws->mu = ws->res->res_mu;
 			if(0<ws->stat_max)
 				{
@@ -2796,7 +3375,17 @@ void OCP_QP_IPM_SOLVE(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP_Q
 		}
 
 	cws->alpha = 1.0;
+	cws->alpha_prim = 1.0;
+	cws->alpha_dual = 1.0;
 
+	{
+	REAL rtmp = 0.0;
+	VECNRM_INF(cws->nc, qp->m, 0, &rtmp);
+	if(rtmp==0.0)
+		cws->m_zero = 1;
+	else
+		cws->m_zero = 0;
+	}
 
 
 	// absolute IPM formulation
@@ -2817,24 +3406,39 @@ void OCP_QP_IPM_SOLVE(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP_Q
 		ws->qp_step->b = qp->b;
 		ws->qp_step->d = qp->d;
 		ws->qp_step->d_mask = qp->d_mask;
-		ws->qp_step->m = ws->tmp_m;
+		//ws->qp_step->m = ws->tmp_m;
+		ws->qp_step->m = ws->res->res_m;
 
 		// alias core workspace
-		cws->res_m = ws->qp_step->m->pa;
-		cws->res_m_bkp = ws->qp_step->m->pa; // TODO remove (as in dense qp) ???
+		// TODO restore !!!!!!!!!!!!!!!!!!!!!!!!!
+		//cws->res_m = ws->qp_step->m->pa;
+		//cws->res_m_bkp = ws->qp_step->m->pa; // TODO remove (as in dense qp) ???
 
 		ws->valid_ric_vec = 1;
 
 
-		mu = VECMULDOT(cws->nc, qp_sol->lam, 0, qp_sol->t, 0, ws->tmp_m, 0);
+		// TODO also take into account m
+		//mu = VECMULDOT(cws->nc, qp_sol->lam, 0, qp_sol->t, 0, ws->tmp_m, 0);
+		VECMUL(cws->nc, qp_sol->lam, 0, qp_sol->t, 0, ws->res->res_m, 0);
+		AXPY(cws->nc, -1.0, qp->m, 0, ws->res->res_m, 0, ws->res->res_m, 0); // TODO not necessary if m is zero
+		if(ws->mask_constr)
+			VECMUL(cws->nc, qp->d_mask, 0, ws->res->res_m, 0, ws->res->res_m, 0); // TODO not necessary if m is zero
+		VECNRM_1(cws->nc, ws->res->res_m, 0, &mu);
 		//mu /= cws->nc;
 		mu *= cws->nc_mask_inv;
 		cws->mu = mu;
 
+		//for(ii=0; ii<cws->nc; ii++)
+		//	cws->res_m[ii] = ws->tmp_m->pa[ii];
+		//for(ii=0; ii<cws->nc; ii++)
+		//	cws->res_m_bkp[ii] = ws->tmp_m->pa[ii];
+
 		// IPM loop (absolute formulation)
 		for(kk=0; \
-				kk<arg->iter_max & \
-				cws->alpha>arg->alpha_min & \
+				ws->status==IN_PROGRESS & \
+				kk < arg->iter_max & \
+				cws->alpha_prim > arg->alpha_min & \
+				cws->alpha_dual > arg->alpha_min & \
 				fabs(mu-tau_min) > arg->res_m_max \
 				; kk++)
 			{
@@ -2844,12 +3448,42 @@ void OCP_QP_IPM_SOLVE(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP_Q
 			updated_fact = 1;
 
 			// compute mu
-			mu = VECMULDOT(cws->nc, qp_sol->lam, 0, qp_sol->t, 0, ws->tmp_m, 0);
+			//mu = VECMULDOT(cws->nc, qp_sol->lam, 0, qp_sol->t, 0, ws->tmp_m, 0);
+			VECMUL(cws->nc, qp_sol->lam, 0, qp_sol->t, 0, ws->res->res_m, 0);
+			AXPY(cws->nc, -1.0, qp->m, 0, ws->res->res_m, 0, ws->res->res_m, 0); // TODO not necessary if m is zero
+			if(ws->mask_constr)
+				VECMUL(cws->nc, qp->d_mask, 0, ws->res->res_m, 0, ws->res->res_m, 0); // TODO not necessary if m is zero
+			VECNRM_1(cws->nc, ws->res->res_m, 0, &mu);
 			//mu /= cws->nc;
 			mu *= cws->nc_mask_inv;
 			cws->mu = mu;
 			if(kk+1<ws->stat_max)
-				stat[stat_m*(kk+1)+5] = mu;
+				{
+				stat[stat_m*(kk+1)+6] = mu;
+				}
+
+			//for(ii=0; ii<cws->nc; ii++)
+			//	cws->res_m[ii] = ws->tmp_m->pa[ii];
+			//for(ii=0; ii<cws->nc; ii++)
+			//	cws->res_m_bkp[ii] = ws->tmp_m->pa[ii];
+
+			int newres = OCP_QP_IPM_MASK_IDXE(kk, qp, qp_sol, arg, ws);
+
+			if(newres)
+				{
+				// compute residuals
+				// XXX OCP_QP_IPM_MASK_IDXE recomputes only affected components of residuals
+				//OCP_QP_RES_COMPUTE(qp, qp_sol, ws->res, ws->res_workspace);
+				OCP_QP_RES_COMPUTE_MU(qp, qp_sol, ws->res, ws->res_workspace);
+				cws->mu = ws->res->res_mu;
+				// save infinity norm of residuals
+				if(kk+1<ws->stat_max)
+					{
+					stat[stat_m*(kk+1)+6] = ws->res->res_mu;
+					}
+				mu = cws->mu;
+
+				}
 
 			}
 
@@ -2857,25 +3491,17 @@ void OCP_QP_IPM_SOLVE(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP_Q
 			{
 			// compute residuals
 			OCP_QP_RES_COMPUTE(qp, qp_sol, ws->res, ws->res_workspace);
-			//if(ws->mask_constr)
-			//	{
-			//	// mask out disregarded constraints
-			//	for(ii=0; ii<=N; ii++)
-			//		VECMUL(2*ns[ii], qp->d_mask+ii, 2*nb[ii]+2*ng[ii], ws->res->res_g+ii, nu[ii]+nx[ii], ws->res->res_g+ii, nu[ii]+nx[ii]);
-			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res->res_d, 0, ws->res->res_d, 0);
-			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res->res_m, 0, ws->res->res_m, 0);
-			//	}
 			OCP_QP_RES_COMPUTE_INF_NORM(ws->res);
 			// save infinity norm of residuals
 			// XXX it is already kk+1
 			if(kk<ws->stat_max)
 				{
-				stat[stat_m*(kk+0)+6] = qp_res_max[0];
-				stat[stat_m*(kk+0)+7] = qp_res_max[1];
-				stat[stat_m*(kk+0)+8] = qp_res_max[2];
-				stat[stat_m*(kk+0)+9] = qp_res_max[3];
-				stat[stat_m*(kk+0)+10] = ws->res->dual_gap;
-				stat[stat_m*(kk+0)+11] = ws->res->obj;
+				stat[stat_m*(kk+0)+7] = qp_res_max[0];
+				stat[stat_m*(kk+0)+8] = qp_res_max[1];
+				stat[stat_m*(kk+0)+9] = qp_res_max[2];
+				stat[stat_m*(kk+0)+10] = qp_res_max[3];
+				stat[stat_m*(kk+0)+11] = ws->res->dual_gap;
+				stat[stat_m*(kk+0)+12] = ws->res->obj;
 				}
 			}
 
@@ -2887,26 +3513,17 @@ void OCP_QP_IPM_SOLVE(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP_Q
 
 	// compute residuals
 	OCP_QP_RES_COMPUTE(qp, qp_sol, ws->res, ws->res_workspace);
-	//if(ws->mask_constr)
-	//	{
-	//	// mask out disregarded constraints
-	//	for(ii=0; ii<=N; ii++)
-	//		VECMUL(2*ns[ii], qp->d_mask+ii, 2*nb[ii]+2*ng[ii], ws->res->res_g+ii, nu[ii]+nx[ii], ws->res->res_g+ii, nu[ii]+nx[ii]);
-	//	VECMUL(cws->nc, qp->d_mask, 0, ws->res->res_d, 0, ws->res->res_d, 0);
-	//	VECMUL(cws->nc, qp->d_mask, 0, ws->res->res_m, 0, ws->res->res_m, 0);
-	//	}
-	//ws->res->res_mu = ws->res->res_mu_sum * cws->nc_mask_inv;
 	cws->mu = ws->res->res_mu;
 	OCP_QP_RES_COMPUTE_INF_NORM(ws->res);
 	// save infinity norm of residuals
 	if(0<ws->stat_max)
 		{
-		stat[stat_m*(0)+6] = qp_res_max[0];
-		stat[stat_m*(0)+7] = qp_res_max[1];
-		stat[stat_m*(0)+8] = qp_res_max[2];
-		stat[stat_m*(0)+9] = qp_res_max[3];
-		stat[stat_m*(0)+10] = ws->res->dual_gap;
-		stat[stat_m*(0)+11] = ws->res->obj;
+		stat[stat_m*(0)+7] = qp_res_max[0];
+		stat[stat_m*(0)+8] = qp_res_max[1];
+		stat[stat_m*(0)+9] = qp_res_max[2];
+		stat[stat_m*(0)+10] = qp_res_max[3];
+		stat[stat_m*(0)+11] = ws->res->dual_gap;
+		stat[stat_m*(0)+12] = ws->res->obj;
 		}
 
 
@@ -2920,8 +3537,10 @@ void OCP_QP_IPM_SOLVE(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP_Q
 
 	// IPM loop
 	for(kk=0; \
+			ws->status==IN_PROGRESS & \
 			kk < arg->iter_max & \
-			cws->alpha > arg->alpha_min & \
+			cws->alpha_prim > arg->alpha_min & \
+			cws->alpha_dual > arg->alpha_min & \
 			(qp_res_max[0] > arg->res_g_max | \
 			qp_res_max[1] > arg->res_b_max | \
 			qp_res_max[2] > arg->res_d_max | \
@@ -2936,31 +3555,48 @@ void OCP_QP_IPM_SOLVE(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP_Q
 
 		// compute residuals
 		OCP_QP_RES_COMPUTE(qp, qp_sol, ws->res, ws->res_workspace);
-		//if(ws->mask_constr)
-		//	{
-		//	// mask out disregarded constraints
-		//	for(ii=0; ii<=N; ii++)
-		//		VECMUL(2*ns[ii], qp->d_mask+ii, 2*nb[ii]+2*ng[ii], ws->res->res_g+ii, nu[ii]+nx[ii], ws->res->res_g+ii, nu[ii]+nx[ii]);
-		//	VECMUL(cws->nc, qp->d_mask, 0, ws->res->res_d, 0, ws->res->res_d, 0);
-		//	VECMUL(cws->nc, qp->d_mask, 0, ws->res->res_m, 0, ws->res->res_m, 0);
-		//	}
-		//ws->res->res_mu = ws->res->res_mu_sum * cws->nc_mask_inv;
 		cws->mu = ws->res->res_mu;
 		OCP_QP_RES_COMPUTE_INF_NORM(ws->res);
 		// save infinity norm of residuals
 		if(kk+1<ws->stat_max)
 			{
-			stat[stat_m*(kk+1)+5] = ws->res->res_mu;
-			stat[stat_m*(kk+1)+6] = qp_res_max[0];
-			stat[stat_m*(kk+1)+7] = qp_res_max[1];
-			stat[stat_m*(kk+1)+8] = qp_res_max[2];
-			stat[stat_m*(kk+1)+9] = qp_res_max[3];
-			stat[stat_m*(kk+1)+10] = ws->res->dual_gap;
-			stat[stat_m*(kk+1)+11] = ws->res->obj;
+			stat[stat_m*(kk+1)+6] = ws->res->res_mu;
+			stat[stat_m*(kk+1)+7] = qp_res_max[0];
+			stat[stat_m*(kk+1)+8] = qp_res_max[1];
+			stat[stat_m*(kk+1)+9] = qp_res_max[2];
+			stat[stat_m*(kk+1)+10] = qp_res_max[3];
+			stat[stat_m*(kk+1)+11] = ws->res->dual_gap;
+			stat[stat_m*(kk+1)+12] = ws->res->obj;
 			}
 
 		AXPY(cws->nc, -tau_min, qp->d_mask, 0, ws->res->res_m, 0, ws->tmp_m, 0);
 		VECNRM_INF(cws->nc, ws->tmp_m, 0, &res_m_tau);
+
+		int newres = OCP_QP_IPM_MASK_IDXE(kk, qp, qp_sol, arg, ws);
+
+		if(newres)
+			{
+			// compute residuals
+			// XXX OCP_QP_IPM_MASK_IDXE recomputes only affected components of residuals
+			//OCP_QP_RES_COMPUTE(qp, qp_sol, ws->res, ws->res_workspace);
+			OCP_QP_RES_COMPUTE_MU(qp, qp_sol, ws->res, ws->res_workspace);
+			cws->mu = ws->res->res_mu;
+			OCP_QP_RES_COMPUTE_INF_NORM(ws->res);
+			// save infinity norm of residuals
+			if(kk+1<ws->stat_max)
+				{
+				stat[stat_m*(kk+1)+6] = ws->res->res_mu;
+				stat[stat_m*(kk+1)+7] = qp_res_max[0];
+				stat[stat_m*(kk+1)+8] = qp_res_max[1];
+				stat[stat_m*(kk+1)+9] = qp_res_max[2];
+				stat[stat_m*(kk+1)+10] = qp_res_max[3];
+				stat[stat_m*(kk+1)+11] = ws->res->dual_gap;
+				stat[stat_m*(kk+1)+12] = ws->res->obj;
+				}
+
+			AXPY(cws->nc, -tau_min, qp->d_mask, 0, ws->res->res_m, 0, ws->tmp_m, 0);
+			VECNRM_INF(cws->nc, ws->tmp_m, 0, &res_m_tau);
+			}
 
 		}
 		//d_ocp_qp_res_print(qp->dim, ws->res);
@@ -2978,36 +3614,70 @@ set_status:
 	// reset to guard against changes in d_mask
 	ws->res_workspace->valid_nc_mask = 0;
 
+	// reset d_mask
+	{
+	//printf("\nreset d_mask\n");
+	// XXX no need to update nc_mask since it's not valid any more in res and recomputed on entry to ipm solve !!!
+	int *ptr_d_mask_idxe = ws->d_mask_idxe;
+	for(ss=0; ss<=N; ss++)
+		{
+		int nb0 = nb[ss];
+		int ng0 = ng[ss];
+		int nie0 = nbue[ss]+nbxe[ss]+nge[ss];
+		REAL *ptr_d_mask = qp->d_mask[ss].pa;
+		//printf("d_mask_idxe[%d]:", ss);
+		for(ii=0; ii<nie0; ii++)
+			{
+			int jj = qp->idxe[ss][ii];
+			//printf(" %d", ptr_d_mask_idxe[ii]);
+			if(ptr_d_mask_idxe[ii]&0x1)
+				{
+				ptr_d_mask[jj] = 1.0;
+				}
+			if(ptr_d_mask_idxe[ii]&0x2)
+				{
+				ptr_d_mask[nb0+ng0+jj] = 1.0;
+				}
+			}
+		//printf("\n");
+		ptr_d_mask_idxe += nie0;
+		}
+	}
+
+
 	// save info before return
 	ws->iter = kk;
 
-	if(kk == arg->iter_max)
+	if(ws->status==IN_PROGRESS)
 		{
-		// max iteration number reached
-		ws->status = MAX_ITER;
-		}
-	else if(cws->alpha <= arg->alpha_min)
-		{
-		// min step lenght
-		ws->status = MIN_STEP;
-		}
+		if(kk == arg->iter_max)
+			{
+			// max iteration number reached
+			ws->status = MAX_ITER;
+			}
+		else if(cws->alpha_prim <= arg->alpha_min || cws->alpha_dual <= arg->alpha_min)
+			{
+			// min step lenght
+			ws->status = MIN_STEP;
+			}
 #ifdef USE_C99_MATH
-	else if(isnan(cws->mu))
-		{
-		// NaN in the solution
-		ws->status = NAN_SOL;
-		}
+		else if(isnan(cws->mu))
+			{
+			// NaN in the solution
+			ws->status = NAN_SOL;
+			}
 #else
-	else if((cws->mu!=cws->mu))
-		{
-		// NaN in the solution
-		ws->status = NAN_SOL;
-		}
+		else if((cws->mu!=cws->mu))
+			{
+			// NaN in the solution
+			ws->status = NAN_SOL;
+			}
 #endif
-	else
-		{
-		// normal return
-		ws->status = SUCCESS;
+		else
+			{
+			// normal return
+			ws->status = SUCCESS;
+			}
 		}
 
 call_return:
@@ -3084,8 +3754,6 @@ void OCP_QP_IPM_PREDICT(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP
 			// compute residuals
 			OCP_QP_RES_COMPUTE(qp, qp_sol, ws->res, ws->res_workspace);
 
-			// TODO mask out disregarded constraints ???
-
 			// compute infinity norm of residuals
 			VECNRM_INF(cws->nv, &str_res_g, 0, &qp_res_max[0]);
 			VECNRM_INF(cws->ne, &str_res_b, 0, &qp_res_max[1]);
@@ -3160,8 +3828,6 @@ void OCP_QP_IPM_PREDICT(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP
 		// compute residuals in exit
 		OCP_QP_RES_COMPUTE(qp, qp_sol, ws->res, ws->res_workspace);
 
-		// TODO mask out disregarded constraints ???
-
 		// compute infinity norm of residuals
 		VECNRM_INF(cws->nv, &str_res_g, 0, &qp_res_max[0]);
 		VECNRM_INF(cws->ne, &str_res_b, 0, &qp_res_max[1]);
@@ -3226,6 +3892,8 @@ void OCP_QP_IPM_SENS_FRW(struct OCP_QP *qp, struct OCP_QP_SEED *seed, struct OCP
 	for(ii=0; ii<cws->nc; ii++)
 		cws->t[ii] = cws->t_bkp[ii];
 
+	//d_ocp_qp_sol_print(sens->dim, sens);
+
 	// use seeds as qp rhs
 	struct OCP_QP tmp_qp;
 	// alias qp
@@ -3242,6 +3910,25 @@ void OCP_QP_IPM_SENS_FRW(struct OCP_QP *qp, struct OCP_QP_SEED *seed, struct OCP
 	tmp_qp.idxs_rev = qp->idxs_rev;
 	tmp_qp.diag_H_flag = qp->diag_H_flag;
 	tmp_qp.m = seed->seed_m; // XXX
+
+	//d_ocp_qp_print(tmp_qp.dim, &tmp_qp);
+	//exit(1);
+
+#if 0
+for(int ii=0; ii<cws->nc; ii++)
+	{
+	if(tmp_qp.d_mask->pa[ii]!=0.0)
+		{
+		cws->t_inv[ii] = 1.0/cws->t[ii];
+		printf("non zero %d\n", ii);
+		}
+	else
+		{
+		cws->t_inv[ii] = 0.0;
+		printf("zero %d\n", ii);
+		}
+	}
+#endif
 
 	// solve kkt
 	ws->use_Pb = 0;

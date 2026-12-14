@@ -105,7 +105,7 @@ void DENSE_QCQP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct DENSE_QCQP_IPM_
 
 	DENSE_QP_IPM_ARG_SET_DEFAULT(mode, arg->qp_arg);
 
-	REAL mu0, alpha_min, res_g, res_b, res_d, res_m, dual_gap_max, reg_prim, reg_dual, lam_min, t_min, tau_min, lam0_min, t0_min;
+	REAL mu0, alpha_min, res_g, res_b, res_d, res_m, dual_gap_max, reg_prim, reg_dual, lam_min, t_min, tau_min, lam0_min, t0_min, m_safe;
 	int iter_max, stat_max, pred_corr, cond_pred_corr, itref_pred_max, itref_corr_max, lq_fact, scale, warm_start, abs_form, comp_res_exit, comp_res_pred, split_step, t_lam_min, t0_init;
 
 	if(mode==SPEED_ABS)
@@ -137,6 +137,7 @@ void DENSE_QCQP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct DENSE_QCQP_IPM_
 		comp_res_exit = 0;
 		comp_res_pred = 0;
 		split_step = 1;
+		m_safe = 0.3;
 		t_lam_min = 2;
 		t0_init = 2;
 		}
@@ -169,6 +170,7 @@ void DENSE_QCQP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct DENSE_QCQP_IPM_
 		comp_res_exit = 1;
 		comp_res_pred = 0;
 		split_step = 1;
+		m_safe = 0.3;
 		t_lam_min = 2;
 		t0_init = 2;
 		}
@@ -201,6 +203,7 @@ void DENSE_QCQP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct DENSE_QCQP_IPM_
 		comp_res_exit = 1;
 		comp_res_pred = 0;
 		split_step = 0;
+		m_safe = 0.5;
 		t_lam_min = 2;
 		t0_init = 2;
 		}
@@ -233,6 +236,7 @@ void DENSE_QCQP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct DENSE_QCQP_IPM_
 		comp_res_exit = 1;
 		comp_res_pred = 0;
 		split_step = 0;
+		m_safe = 0.5;
 		t_lam_min = 2;
 		t0_init = 2;
 		}
@@ -272,8 +276,9 @@ void DENSE_QCQP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct DENSE_QCQP_IPM_
 	DENSE_QCQP_IPM_ARG_SET_COMP_RES_PRED(&comp_res_pred, arg);
 	DENSE_QCQP_IPM_ARG_SET_COMP_RES_EXIT(&comp_res_pred, arg);
 	DENSE_QCQP_IPM_ARG_SET_SPLIT_STEP(&split_step, arg);
+	DENSE_QCQP_IPM_ARG_SET_M_SAFE(&m_safe, arg);
 	DENSE_QCQP_IPM_ARG_SET_T_LAM_MIN(&t_lam_min, arg);
-	arg->t0_init = t0_init;
+	DENSE_QCQP_IPM_ARG_SET_T0_INIT(&t0_init, arg);
 	arg->mode = mode;
 
 	return;
@@ -332,6 +337,14 @@ void DENSE_QCQP_IPM_ARG_SET(char *field, void *value, struct DENSE_QCQP_IPM_ARG 
 		{
 		DENSE_QCQP_IPM_ARG_SET_PRED_CORR(value, arg);
 		}
+	else if(hpipm_strcmp(field, "itref_corr_max"))
+		{
+		DENSE_QP_IPM_ARG_SET_ITREF_CORR_MAX(value, arg->qp_arg);
+		}
+	else if(hpipm_strcmp(field, "lq_fact"))
+		{
+		DENSE_QP_IPM_ARG_SET_LQ_FACT(value, arg->qp_arg);
+		}
 	else if(hpipm_strcmp(field, "cond_pred_corr")) 
 		{
 		DENSE_QCQP_IPM_ARG_SET_COND_PRED_CORR(value, arg);
@@ -360,9 +373,17 @@ void DENSE_QCQP_IPM_ARG_SET(char *field, void *value, struct DENSE_QCQP_IPM_ARG 
 		{
 		DENSE_QCQP_IPM_ARG_SET_SPLIT_STEP(value, arg);
 		}
+	else if(hpipm_strcmp(field, "m_safe")) 
+		{
+		DENSE_QCQP_IPM_ARG_SET_M_SAFE(value, arg);
+		}
 	else if(hpipm_strcmp(field, "t_lam_min")) 
 		{
 		DENSE_QCQP_IPM_ARG_SET_T_LAM_MIN(value, arg);
+		}
+	else if(hpipm_strcmp(field, "t0_init"))
+		{
+		DENSE_QCQP_IPM_ARG_SET_T0_INIT(value, arg);
 		}
 	else
 		{
@@ -547,12 +568,31 @@ void DENSE_QCQP_IPM_ARG_SET_SPLIT_STEP(int *value, struct DENSE_QCQP_IPM_ARG *ar
 
 
 
+void DENSE_QCQP_IPM_ARG_SET_M_SAFE(REAL *value, struct DENSE_QCQP_IPM_ARG *arg)
+	{
+	arg->m_safe = *value;
+	DENSE_QP_IPM_ARG_SET_M_SAFE(value, arg->qp_arg);
+	return;
+	}
+
+
+
 void DENSE_QCQP_IPM_ARG_SET_T_LAM_MIN(int *value, struct DENSE_QCQP_IPM_ARG *arg)
 	{
 	arg->t_lam_min = *value;
 	DENSE_QP_IPM_ARG_SET_T_LAM_MIN(value, arg->qp_arg);
 	return;
 	}
+
+
+
+void DENSE_QCQP_IPM_ARG_SET_T0_INIT(int *value, struct DENSE_QCQP_IPM_ARG *arg)
+	{
+	arg->t0_init = *value;
+	DENSE_QP_IPM_ARG_SET_T0_INIT(value, arg->qp_arg);
+	return;
+	}
+
 
 hpipm_size_t DENSE_QCQP_IPM_WS_STRSIZE()
 	{
@@ -907,6 +947,16 @@ void DENSE_QCQP_INIT_VAR(struct DENSE_QCQP *qcqp, struct DENSE_QCQP_SOL *qcqp_so
 			lam[ii] = mu0;
 			}
 		}
+	else if(arg->t0_init==3) // sqrt(sqrt(mu0))
+		{
+		REAL sqmu0 = sqrt(mu0);
+		REAL ssqmu0 = sqrt(sqmu0);
+		for(ii=0; ii<2*nb+2*ng+2*nq+2*ns; ii++)
+			{
+			t[ii] = ssqmu0;
+			lam[ii] = ssqmu0*ssqmu0*ssqmu0;
+			}
+		}
 	else //heuristic for primal feasibility
 		{
 
@@ -915,11 +965,11 @@ void DENSE_QCQP_INIT_VAR(struct DENSE_QCQP *qcqp, struct DENSE_QCQP_SOL *qcqp_so
 			{
 			REAL d_lb0 = d[0+ii];
 			REAL d_ub0 = d[nb+ng+nq+ii];
+			idxb0 = idxb[ii];
 			if(d_mask[0+ii]==0.0)
 				d_lb0 = v[idxb0] - 1.0;
 			if(d_mask[nb+ng+ii]==0.0)
 				d_ub0 = - v[idxb0] - 1.0;
-			idxb0 = idxb[ii];
 			t[0+ii]        = - d_lb0        + v[idxb0];
 			t[nb+ng+nq+ii] = - d_ub0 - v[idxb0];
 			if(t[0+ii]<thr0)
@@ -1255,6 +1305,9 @@ void DENSE_QCQP_RES_CONV_QP_RES(struct DENSE_QCQP_RES *qcqp_res, struct DENSE_QP
 void DENSE_QCQP_IPM_SOLVE(struct DENSE_QCQP *qcqp, struct DENSE_QCQP_SOL *qcqp_sol, struct DENSE_QCQP_IPM_ARG *qcqp_arg, struct DENSE_QCQP_IPM_WS *qcqp_ws)
 	{
 
+	qcqp_ws->status = IN_PROGRESS;
+	qcqp_ws->qp_ws->status = IN_PROGRESS;
+
 	int nv = qcqp->dim->nv;
 	int ne = qcqp->dim->ne;
 	int nb = qcqp->dim->nb;
@@ -1294,7 +1347,15 @@ void DENSE_QCQP_IPM_SOLVE(struct DENSE_QCQP *qcqp, struct DENSE_QCQP_SOL *qcqp_s
 	cws->t_min_inv = qp_arg->t_min>0.0 ? 1.0/qp_arg->t_min : 1e30;
 	cws->tau_min = qp_arg->tau_min;
 	cws->split_step = qp_arg->split_step;
+	cws->m_safe = qp_arg->m_safe;
 	cws->t_lam_min = qp_arg->t_lam_min;
+
+	// alias qp
+	//cws->m = qcqp->m->pa;
+	for(ii=0; ii<cws->nc; ii++)
+		{
+		cws->m[ii] = qcqp->m->pa[ii]*qcqp->d_mask->pa[ii];
+		}
 
 	// alias qp vectors into qp_sol
 	cws->v = qp_sol->v->pa;
@@ -1339,6 +1400,13 @@ void DENSE_QCQP_IPM_SOLVE(struct DENSE_QCQP *qcqp, struct DENSE_QCQP_SOL *qcqp_s
 	// reset flags in workspace
 	qp_ws->use_hess_fact = 0;
 	qp_ws->use_A_fact = 0;
+	qp_ws->npd_hess = 0;
+	qp_ws->last_lq_fact = 0;
+
+	// initialize primal regularization
+	qp_ws->preg_last = qcqp_arg->reg_prim;
+	qp_ws->dreg_last = qcqp_arg->reg_dual;
+
 
 	// cache q_fun & q_adj from approx/update for res
 	qcqp_ws->qcqp_res_ws->use_q_fun = 1;
@@ -1441,6 +1509,17 @@ void DENSE_QCQP_IPM_SOLVE(struct DENSE_QCQP *qcqp, struct DENSE_QCQP_SOL *qcqp_s
 	
 
 	cws->alpha = 1.0;
+	cws->alpha_prim = 1.0;
+	cws->alpha_dual = 1.0;
+
+	{
+	REAL rtmp = 0.0;
+	VECNRM_INF(cws->nc, qp->m, 0, &rtmp);
+	if(rtmp==0.0)
+		cws->m_zero = 1;
+	else
+		cws->m_zero = 0;
+	}
 
 
 	// absolute IPM formulation
@@ -1473,8 +1552,10 @@ void DENSE_QCQP_IPM_SOLVE(struct DENSE_QCQP *qcqp, struct DENSE_QCQP_SOL *qcqp_s
 
 		// IPM loop (absolute formulation)
 		for(kk=0; \
+				qcqp_ws->status==IN_PROGRESS & \
 				kk < qcqp_arg->iter_max & \
-				cws->alpha > qcqp_arg->alpha_min & \
+				cws->alpha_prim > qcqp_arg->alpha_min & \
+				cws->alpha_dual > qcqp_arg->alpha_min & \
 				fabs(mu-tau_min) > qcqp_arg->res_m_max \
 				; kk++)
 			{
@@ -1492,7 +1573,9 @@ void DENSE_QCQP_IPM_SOLVE(struct DENSE_QCQP *qcqp, struct DENSE_QCQP_SOL *qcqp_s
 			mu /= cws->nc;
 			cws->mu = mu;
 			if(kk+1<stat_max)
-				stat[stat_m*(kk+1)+5] = mu;
+				stat[stat_m*(kk+1)+6] = mu;
+
+			qcqp_ws->status = qp_ws->status;
 
 			}
 
@@ -1512,12 +1595,12 @@ void DENSE_QCQP_IPM_SOLVE(struct DENSE_QCQP *qcqp, struct DENSE_QCQP_SOL *qcqp_s
 			// XXX it is already kk+1
 			if(kk<stat_max)
 				{
-				stat[stat_m*(kk+0)+6] = qcqp_res_max[0];
-				stat[stat_m*(kk+0)+7] = qcqp_res_max[1];
-				stat[stat_m*(kk+0)+8] = qcqp_res_max[2];
-				stat[stat_m*(kk+0)+9] = qcqp_res_max[3];
-				stat[stat_m*(kk+0)+10] = qcqp_res->dual_gap;
-				stat[stat_m*(kk+0)+11] = qcqp_res->obj;
+				stat[stat_m*(kk+0)+7] = qcqp_res_max[0];
+				stat[stat_m*(kk+0)+8] = qcqp_res_max[1];
+				stat[stat_m*(kk+0)+9] = qcqp_res_max[2];
+				stat[stat_m*(kk+0)+10] = qcqp_res_max[3];
+				stat[stat_m*(kk+0)+11] = qcqp_res->dual_gap;
+				stat[stat_m*(kk+0)+12] = qcqp_res->obj;
 				}
 			}
 
@@ -1542,12 +1625,12 @@ void DENSE_QCQP_IPM_SOLVE(struct DENSE_QCQP *qcqp, struct DENSE_QCQP_SOL *qcqp_s
 	// save infinity norm of residuals
 	if(0<stat_max)
 		{
-		stat[stat_m*(0)+6] = qcqp_res_max[0];
-		stat[stat_m*(0)+7] = qcqp_res_max[1];
-		stat[stat_m*(0)+8] = qcqp_res_max[2];
-		stat[stat_m*(0)+9] = qcqp_res_max[3];
-		stat[stat_m*(0)+10] = qcqp_res->dual_gap;
-		stat[stat_m*(0)+11] = qcqp_res->obj;
+		stat[stat_m*(0)+7] = qcqp_res_max[0];
+		stat[stat_m*(0)+8] = qcqp_res_max[1];
+		stat[stat_m*(0)+9] = qcqp_res_max[2];
+		stat[stat_m*(0)+10] = qcqp_res_max[3];
+		stat[stat_m*(0)+11] = qcqp_res->dual_gap;
+		stat[stat_m*(0)+12] = qcqp_res->obj;
 		}
 
 
@@ -1558,8 +1641,10 @@ void DENSE_QCQP_IPM_SOLVE(struct DENSE_QCQP *qcqp, struct DENSE_QCQP_SOL *qcqp_s
 	VECNRM_INF(cws->nc, qp_ws->tmp_m, 0, &res_m_tau);
 
 	for(kk=0; \
+			qcqp_ws->status==IN_PROGRESS & \
 			kk < qcqp_arg->iter_max & \
-			cws->alpha > qcqp_arg->alpha_min & \
+			cws->alpha_prim > qcqp_arg->alpha_min & \
+			cws->alpha_dual > qcqp_arg->alpha_min & \
 			(qcqp_res_max[0] > qcqp_arg->res_g_max | \
 			qcqp_res_max[1] > qcqp_arg->res_b_max | \
 			qcqp_res_max[2] > qcqp_arg->res_d_max | \
@@ -1601,17 +1686,19 @@ void DENSE_QCQP_IPM_SOLVE(struct DENSE_QCQP *qcqp, struct DENSE_QCQP_SOL *qcqp_s
 		// save infinity norm of residuals
 		if(kk+1<stat_max)
 			{
-			stat[stat_m*(kk+1)+5] = qcqp_res->res_mu;
-			stat[stat_m*(kk+1)+6] = qcqp_res_max[0];
-			stat[stat_m*(kk+1)+7] = qcqp_res_max[1];
-			stat[stat_m*(kk+1)+8] = qcqp_res_max[2];
-			stat[stat_m*(kk+1)+9] = qcqp_res_max[3];
-			stat[stat_m*(kk+1)+10] = qcqp_res->dual_gap;
-			stat[stat_m*(kk+1)+11] = qcqp_res->obj;
+			stat[stat_m*(kk+1)+6] = qcqp_res->res_mu;
+			stat[stat_m*(kk+1)+7] = qcqp_res_max[0];
+			stat[stat_m*(kk+1)+8] = qcqp_res_max[1];
+			stat[stat_m*(kk+1)+9] = qcqp_res_max[2];
+			stat[stat_m*(kk+1)+10] = qcqp_res_max[3];
+			stat[stat_m*(kk+1)+11] = qcqp_res->dual_gap;
+			stat[stat_m*(kk+1)+12] = qcqp_res->obj;
 			}
 
 		AXPY(cws->nc, -tau_min, qp->d_mask, 0, qcqp_res->res_m, 0, qp_ws->tmp_m, 0);
 		VECNRM_INF(cws->nc, qp_ws->tmp_m, 0, &res_m_tau);
+
+		qcqp_ws->status = qp_ws->status;
 
 		}
 
@@ -1623,33 +1710,36 @@ set_status:
 	// reset to guard against changes in d_mask
 	qcqp_res_ws->valid_nc_mask = 0;
 
-	if(kk == qcqp_arg->iter_max)
+	if(qcqp_ws->status==IN_PROGRESS)
 		{
-		// max iteration number reached
-		qcqp_ws->status = MAX_ITER;
-		}
-	else if(cws->alpha <= qcqp_arg->alpha_min)
-		{
-		// min step lenght
-		qcqp_ws->status = MIN_STEP;
-		}
+		if(kk == qcqp_arg->iter_max)
+			{
+			// max iteration number reached
+			qcqp_ws->status = MAX_ITER;
+			}
+		else if(cws->alpha_prim <= qcqp_arg->alpha_min || cws->alpha_dual <= qcqp_arg->alpha_min)
+			{
+			// min step lenght
+			qcqp_ws->status = MIN_STEP;
+			}
 #ifdef USE_C99_MATH
-	else if(isnan(cws->mu))
-		{
-		// NaN in the solution
-		qcqp_ws->status = NAN_SOL;
-		}
+		else if(isnan(cws->mu))
+			{
+			// NaN in the solution
+			qcqp_ws->status = NAN_SOL;
+			}
 #else
-	else if(cws->mu != cws->mu)
-		{
-		// NaN in the solution
-		qcqp_ws->status = NAN_SOL;
-		}
+		else if(cws->mu != cws->mu)
+			{
+			// NaN in the solution
+			qcqp_ws->status = NAN_SOL;
+			}
 #endif
-	else
-		{
-		// normal return
-		qcqp_ws->status = SUCCESS;
+		else
+			{
+			// normal return
+			qcqp_ws->status = SUCCESS;
+			}
 		}
 
 	return;

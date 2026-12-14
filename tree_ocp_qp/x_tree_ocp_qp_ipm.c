@@ -60,7 +60,7 @@ void TREE_OCP_QP_IPM_ARG_CREATE(struct TREE_OCP_QP_DIM *dim, struct TREE_OCP_QP_
 void TREE_OCP_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct TREE_OCP_QP_IPM_ARG *arg)
 	{
 
-	REAL mu0, alpha_min, res_g_max, res_b_max, res_d_max, res_m_max, dual_gap_max, reg_prim, lam_min, t_min, tau_min, lam0_min, t0_min;
+	REAL mu0, alpha_min, res_g_max, res_b_max, res_d_max, res_m_max, dual_gap_max, reg_prim, lam_min, t_min, tau_min, lam0_min, t0_min, m_safe;
 	int iter_max, stat_max, pred_corr, cond_pred_corr, itref_pred_max, itref_corr_max, lq_fact, warm_start, abs_form, comp_res_exit, comp_res_pred, square_root_alg, comp_dual_sol_eq, split_step, var_init_scheme, t_lam_min, t0_init;
 
 	if(mode==SPEED_ABS)
@@ -92,6 +92,7 @@ void TREE_OCP_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct TREE_OCP_QP_IP
 		comp_res_exit = 0;
 //		comp_res_pred = 0;
 		split_step = 1;
+		m_safe = 0.3;
 //		var_init_scheme = 0;
 		t_lam_min = 2;
 		t0_init = 2;
@@ -125,6 +126,7 @@ void TREE_OCP_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct TREE_OCP_QP_IP
 		comp_res_exit = 1;
 //		comp_res_pred = 1;
 		split_step = 1;
+		m_safe = 0.3;
 //		var_init_scheme = 0;
 		t_lam_min = 2;
 		t0_init = 2;
@@ -158,6 +160,7 @@ void TREE_OCP_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct TREE_OCP_QP_IP
 		comp_res_exit = 1;
 //		comp_res_pred = 1;
 		split_step = 0;
+		m_safe = 0.5;
 //		var_init_scheme = 0;
 		t_lam_min = 2;
 		t0_init = 2;
@@ -176,7 +179,7 @@ void TREE_OCP_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct TREE_OCP_QP_IP
 		pred_corr = 1;
 		cond_pred_corr = 1;
 		itref_pred_max = 0;
-		itref_corr_max = 4;
+		itref_corr_max = 8;
 		reg_prim = 1e-15;
 //		square_root_alg = 1;
 		lq_fact = 2;
@@ -191,6 +194,7 @@ void TREE_OCP_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct TREE_OCP_QP_IP
 		comp_res_exit = 1;
 //		comp_res_pred = 1;
 		split_step = 0;
+		m_safe = 0.5;
 //		var_init_scheme = 0;
 		t_lam_min = 2;
 		t0_init = 2;
@@ -231,6 +235,7 @@ void TREE_OCP_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct TREE_OCP_QP_IP
 //	TREE_OCP_QP_IPM_ARG_SET_COMP_RES_PRED(&comp_res_pred, arg);
 	TREE_OCP_QP_IPM_ARG_SET_COMP_RES_EXIT(&comp_res_pred, arg);
 	TREE_OCP_QP_IPM_ARG_SET_SPLIT_STEP(&split_step, arg);
+	TREE_OCP_QP_IPM_ARG_SET_M_SAFE(&m_safe, arg);
 //	TREE_OCP_QP_IPM_ARG_SET_VAR_INIT_SCHEME(&var_init_scheme, arg);
 	TREE_OCP_QP_IPM_ARG_SET_T_LAM_MIN(&t_lam_min, arg);
 	arg->t0_init = t0_init;
@@ -238,6 +243,112 @@ void TREE_OCP_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct TREE_OCP_QP_IP
 
 	return;
 
+	}
+
+
+
+void TREE_OCP_QP_IPM_ARG_SET(char *field, void *value, struct TREE_OCP_QP_IPM_ARG *arg)
+	{
+	if(hpipm_strcmp(field, "iter_max"))
+		{
+		TREE_OCP_QP_IPM_ARG_SET_ITER_MAX(value, arg);
+		}
+	else if(hpipm_strcmp(field, "alpha_min"))
+		{
+		TREE_OCP_QP_IPM_ARG_SET_ALPHA_MIN(value, arg);
+		}
+	else if(hpipm_strcmp(field, "mu0"))
+		{
+		TREE_OCP_QP_IPM_ARG_SET_MU0(value, arg);
+		}
+	else if(hpipm_strcmp(field, "tol_stat"))
+		{
+		TREE_OCP_QP_IPM_ARG_SET_TOL_STAT(value, arg);
+		}
+	else if(hpipm_strcmp(field, "tol_eq"))
+		{
+		TREE_OCP_QP_IPM_ARG_SET_TOL_EQ(value, arg);
+		}
+	else if(hpipm_strcmp(field, "tol_ineq"))
+		{
+		TREE_OCP_QP_IPM_ARG_SET_TOL_INEQ(value, arg);
+		}
+	else if(hpipm_strcmp(field, "tol_comp"))
+		{
+		TREE_OCP_QP_IPM_ARG_SET_TOL_COMP(value, arg);
+		}
+	else if(hpipm_strcmp(field, "tol_dual_gap"))
+		{
+		TREE_OCP_QP_IPM_ARG_SET_TOL_DUAL_GAP(value, arg);
+		}
+	else if(hpipm_strcmp(field, "reg_prim"))
+		{
+		TREE_OCP_QP_IPM_ARG_SET_REG_PRIM(value, arg);
+		}
+	else if(hpipm_strcmp(field, "itref_corr_max"))
+		{
+		TREE_OCP_QP_IPM_ARG_SET_ITREF_CORR_MAX(value, arg);
+		}
+	else if(hpipm_strcmp(field, "lq_fact"))
+		{
+		TREE_OCP_QP_IPM_ARG_SET_LQ_FACT(value, arg);
+		}
+	else if(hpipm_strcmp(field, "warm_start"))
+		{
+		TREE_OCP_QP_IPM_ARG_SET_WARM_START(value, arg);
+		}
+	else if(hpipm_strcmp(field, "pred_corr"))
+		{
+		TREE_OCP_QP_IPM_ARG_SET_PRED_CORR(value, arg);
+		}
+	else if(hpipm_strcmp(field, "cond_pred_corr"))
+		{
+		TREE_OCP_QP_IPM_ARG_SET_COND_PRED_CORR(value, arg);
+		}
+//	else if(hpipm_strcmp(field, "ric_alg"))
+//		{
+//		TREE_OCP_QP_IPM_ARG_SET_RIC_ALG(value, arg);
+//		}
+	else if(hpipm_strcmp(field, "comp_res_exit")) 
+		{
+		TREE_OCP_QP_IPM_ARG_SET_COMP_RES_EXIT(value, arg);
+		}
+//	else if(hpipm_strcmp(field, "comp_res_pred"))
+//		{
+//		TREE_OCP_QP_IPM_ARG_SET_COMP_RES_PRED(value, arg);
+//		}
+	else if(hpipm_strcmp(field, "lam_min"))
+		{
+		TREE_OCP_QP_IPM_ARG_SET_LAM_MIN(value, arg);
+		}
+	else if(hpipm_strcmp(field, "t_min"))
+		{
+		TREE_OCP_QP_IPM_ARG_SET_T_MIN(value, arg);
+		}
+	else if(hpipm_strcmp(field, "tau_min"))
+		{
+		TREE_OCP_QP_IPM_ARG_SET_TAU_MIN(value, arg);
+		}
+	else if(hpipm_strcmp(field, "split_step"))
+		{
+		TREE_OCP_QP_IPM_ARG_SET_SPLIT_STEP(value, arg);
+		}
+	else if(hpipm_strcmp(field, "m_safe"))
+		{
+		TREE_OCP_QP_IPM_ARG_SET_M_SAFE(value, arg);
+		}
+	else if(hpipm_strcmp(field, "t_lam_min"))
+		{
+		TREE_OCP_QP_IPM_ARG_SET_T_LAM_MIN(value, arg);
+		}
+	else
+		{
+#ifdef EXT_DEP
+		printf("error: TREE_OCP_QP_IPM_ARG_SET: wrong field %s\n", field);
+#endif
+		exit(1);	
+		}
+	return;
 	}
 
 
@@ -309,6 +420,22 @@ void TREE_OCP_QP_IPM_ARG_SET_TOL_DUAL_GAP(REAL *tol_dual_gap, struct TREE_OCP_QP
 void TREE_OCP_QP_IPM_ARG_SET_REG_PRIM(REAL *reg, struct TREE_OCP_QP_IPM_ARG *arg)
 	{
 	arg->reg_prim = *reg;
+	return;
+	}
+
+
+
+void TREE_OCP_QP_IPM_ARG_SET_ITREF_CORR_MAX(int *itref_corr_max, struct TREE_OCP_QP_IPM_ARG *arg)
+	{
+	arg->itref_corr_max = *itref_corr_max;
+	return;
+	}
+
+
+
+void TREE_OCP_QP_IPM_ARG_SET_LQ_FACT(int *lq_fact, struct TREE_OCP_QP_IPM_ARG *arg)
+	{
+	arg->lq_fact = *lq_fact;
 	return;
 	}
 
@@ -399,6 +526,14 @@ void TREE_OCP_QP_IPM_ARG_SET_T0_MIN(REAL *value, struct TREE_OCP_QP_IPM_ARG *arg
 void TREE_OCP_QP_IPM_ARG_SET_SPLIT_STEP(int *value, struct TREE_OCP_QP_IPM_ARG *arg)
 	{
 	arg->split_step = *value;
+	return;
+	}
+
+
+
+void TREE_OCP_QP_IPM_ARG_SET_M_SAFE(REAL *value, struct TREE_OCP_QP_IPM_ARG *arg)
+	{
+	arg->m_safe = *value;
 	return;
 	}
 
@@ -538,7 +673,7 @@ hpipm_size_t TREE_OCP_QP_IPM_WS_MEMSIZE(struct TREE_OCP_QP_DIM *dim, struct TREE
 	if(arg->lq_fact>0)
 		size += 1*GELQF_WORKSIZE(nuM+nxM, 2*nuM+3*nxM+ngM); // lq_work0
 
-	int stat_m = 19;
+	int stat_m = 20;
 	size += stat_m*(1+arg->stat_max)*sizeof(REAL); // stat
 
 	size += Nn*sizeof(int); // use_hess_fact
@@ -705,7 +840,7 @@ void TREE_OCP_QP_IPM_WS_CREATE(struct TREE_OCP_QP_DIM *dim, struct TREE_OCP_QP_I
 	REAL *d_ptr = (REAL *) s_ptr;
 
 	workspace->stat = d_ptr;
-	int stat_m = 19;
+	int stat_m = 20;
 	d_ptr += stat_m*(1+arg->stat_max);
 
 	// int stuff
@@ -1144,6 +1279,21 @@ void TREE_OCP_QP_INIT_VAR(struct TREE_OCP_QP *qp, struct TREE_OCP_QP_SOL *qp_sol
 				}
 			}
 		}
+	else if(arg->t0_init==3) // sqrt(sqrt(mu0))
+		{
+		REAL sqmu0 = sqrt(mu0);
+		REAL ssqmu0 = sqrt(sqmu0);
+		for(ii=0; ii<Nn; ii++)
+			{
+			lam_lb = qp_sol->lam[ii].pa+0;
+			t_lb = qp_sol->t[ii].pa+0;
+			for(jj=0; jj<2*nb[ii]+2*ng[ii]+2*ns[ii]; jj++)
+				{
+				lam_lb[jj] = ssqmu0*ssqmu0*ssqmu0;
+				t_lb[jj] = ssqmu0;
+				}
+			}
+		}
 	else //heuristic for primal feasibility
 		{
 
@@ -1271,7 +1421,9 @@ void TREE_OCP_QP_IPM_ABS_STEP(int kk, struct TREE_OCP_QP *qp, struct TREE_OCP_QP
 	REAL *stat = ws->stat;
 	int stat_m = ws->stat_m;
 
-	VECSC(cws->nc, -1.0, ws->tmp_m, 0);
+	// update rhs m for abs ipm form
+	//VECSC(cws->nc, -1.0, ws->tmp_m, 0);
+	AXPBY(cws->nc, -1.0, ws->res->res_m, 0, -2.0, qp->m, 0, ws->res->res_m, 0);
 
 	BACKUP_RES_M(cws);
 
@@ -1308,7 +1460,10 @@ void TREE_OCP_QP_IPM_ABS_STEP(int kk, struct TREE_OCP_QP *qp, struct TREE_OCP_QP
 	// alpha
 	COMPUTE_ALPHA_QP(cws);
 	if(kk+1<ws->stat_max)
-		stat[stat_m*(kk+1)+0] = cws->alpha;
+		{
+		stat[stat_m*(kk+1)+0] = cws->alpha_prim;
+		stat[stat_m*(kk+1)+1] = cws->alpha_dual;
+		}
 
 	// Mehrotra's predictor-corrector
 	if(arg->pred_corr==1)
@@ -1316,12 +1471,12 @@ void TREE_OCP_QP_IPM_ABS_STEP(int kk, struct TREE_OCP_QP *qp, struct TREE_OCP_QP
 		// mu_aff
 		COMPUTE_MU_AFF_QP(cws);
 		if(kk+1<ws->stat_max)
-			stat[stat_m*(kk+1)+1] = cws->mu_aff;
+			stat[stat_m*(kk+1)+2] = cws->mu_aff;
 
 		tmp = cws->mu_aff/cws->mu;
 		cws->sigma = tmp*tmp*tmp;
 		if(kk+1<ws->stat_max)
-			stat[stat_m*(kk+1)+2] = cws->sigma;
+			stat[stat_m*(kk+1)+3] = cws->sigma;
 
 		COMPUTE_CENTERING_CORRECTION_QP(cws);
 		if(ws->mask_constr)
@@ -1352,8 +1507,8 @@ void TREE_OCP_QP_IPM_ABS_STEP(int kk, struct TREE_OCP_QP *qp, struct TREE_OCP_QP
 		COMPUTE_ALPHA_QP(cws);
 		if(kk+1<ws->stat_max)
 			{
-			stat[stat_m*(kk+1)+3] = cws->alpha_prim;
-			stat[stat_m*(kk+1)+4] = cws->alpha_dual;
+			stat[stat_m*(kk+1)+4] = cws->alpha_prim;
+			stat[stat_m*(kk+1)+5] = cws->alpha_dual;
 			}
 
 		// conditional Mehrotra's predictor-corrector
@@ -1398,8 +1553,8 @@ void TREE_OCP_QP_IPM_ABS_STEP(int kk, struct TREE_OCP_QP *qp, struct TREE_OCP_QP
 				COMPUTE_ALPHA_QP(cws);
 				if(kk+1<ws->stat_max)
 					{
-					stat[stat_m*(kk+1)+3] = cws->alpha_prim;
-					stat[stat_m*(kk+1)+4] = cws->alpha_dual;
+					stat[stat_m*(kk+1)+4] = cws->alpha_prim;
+					stat[stat_m*(kk+1)+5] = cws->alpha_dual;
 					}
 
 				}
@@ -1478,7 +1633,7 @@ void TREE_OCP_QP_IPM_DELTA_STEP(int kk, struct TREE_OCP_QP *qp, struct TREE_OCP_
 			VECMUL(cws->nc, qp->d_mask, 0, ws->sol_step->lam, 0, ws->sol_step->lam, 0);
 			}
 		if(kk+1<ws->stat_max)
-			stat[stat_m*(kk+1)+12] = 0;
+			stat[stat_m*(kk+1)+13] = 0;
 		}
 	else if(ws->lq_fact==1 & force_lq==0)
 		{
@@ -1511,7 +1666,7 @@ void TREE_OCP_QP_IPM_DELTA_STEP(int kk, struct TREE_OCP_QP *qp, struct TREE_OCP_
 		itref_qp_norm[3] = ws->res_itref->res_max[3];
 
 		if(kk+1<ws->stat_max)
-			stat[stat_m*(kk+1)+12] = 0;
+			stat[stat_m*(kk+1)+13] = 0;
 
 		// inaccurate factorization: switch to lq
 		if(
@@ -1541,7 +1696,7 @@ void TREE_OCP_QP_IPM_DELTA_STEP(int kk, struct TREE_OCP_QP *qp, struct TREE_OCP_
 			force_lq = 1;
 
 			if(kk+1<ws->stat_max)
-				stat[stat_m*(kk+1)+12] = 1;
+				stat[stat_m*(kk+1)+13] = 1;
 
 			}
 
@@ -1559,7 +1714,7 @@ void TREE_OCP_QP_IPM_DELTA_STEP(int kk, struct TREE_OCP_QP *qp, struct TREE_OCP_
 			VECMUL(cws->nc, qp->d_mask, 0, ws->sol_step->lam, 0, ws->sol_step->lam, 0);
 			}
 		if(kk+1<ws->stat_max)
-			stat[stat_m*(kk+1)+12] = 1;
+			stat[stat_m*(kk+1)+13] = 1;
 
 		}
 
@@ -1568,46 +1723,45 @@ void TREE_OCP_QP_IPM_DELTA_STEP(int kk, struct TREE_OCP_QP *qp, struct TREE_OCP_
 		{
 		if(kk+1<ws->stat_max)
 			{
-			stat[stat_m*(kk+1)+15] = 0.0;
 			stat[stat_m*(kk+1)+16] = 0.0;
 			stat[stat_m*(kk+1)+17] = 0.0;
 			stat[stat_m*(kk+1)+18] = 0.0;
+			stat[stat_m*(kk+1)+19] = 0.0;
 			}
 		}
 	else
 		{
-		for(itref0=0; itref0<arg->itref_pred_max; itref0++)
+		if (!(ws->lq_fact == 1 & force_lq == 0)) // skip residual evaluation in case LQ-fallback is active but not triggered.
 			{
-
 			TREE_OCP_QP_RES_COMPUTE_LIN(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_workspace);
-			if(ws->mask_constr)
-				{
-				// mask out disregarded constraints
-				//for(ii=0; ii<Nn; ii++)
-				//	VECMUL(2*ns[ii], qp->d_mask+ii, 2*nb[ii]+2*ng[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii]);
-				VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_d, 0, ws->res_itref->res_d, 0);
-				VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_m, 0, ws->res_itref->res_m, 0);
-				}
+			//if(ws->mask_constr)
+			//	{
+			//	// mask out disregarded constraints
+			//	//for(ii=0; ii<=N; ii++)
+			//	//	VECMUL(2*ns[ii], qp->d_mask+ii, 2*nb[ii]+2*ng[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii]);
+			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_d, 0, ws->res_itref->res_d, 0);
+			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_m, 0, ws->res_itref->res_m, 0);
+			//	}
 			TREE_OCP_QP_RES_COMPUTE_INF_NORM(ws->res_itref);
 			itref_qp_norm[0] = ws->res_itref->res_max[0];
 			itref_qp_norm[1] = ws->res_itref->res_max[1];
 			itref_qp_norm[2] = ws->res_itref->res_max[2];
 			itref_qp_norm[3] = ws->res_itref->res_max[3];
-			if(kk+1<ws->stat_max)
-				{
-				stat[stat_m*(kk+1)+15] = itref_qp_norm[0];
-				stat[stat_m*(kk+1)+16] = itref_qp_norm[1];
-				stat[stat_m*(kk+1)+17] = itref_qp_norm[2];
-				stat[stat_m*(kk+1)+18] = itref_qp_norm[3];
-				}
+			}
+		if(kk+1<ws->stat_max)
+			{
+			stat[stat_m*(kk+1)+16] = itref_qp_norm[0];
+			stat[stat_m*(kk+1)+17] = itref_qp_norm[1];
+			stat[stat_m*(kk+1)+18] = itref_qp_norm[2];
+			stat[stat_m*(kk+1)+19] = itref_qp_norm[3];
+			}
 
-			if(itref0==0)
-				{
-				itref_qp_norm0[0] = itref_qp_norm[0];
-				itref_qp_norm0[1] = itref_qp_norm[1];
-				itref_qp_norm0[2] = itref_qp_norm[2];
-				itref_qp_norm0[3] = itref_qp_norm[3];
-				}
+		REAL max_itref_qp_norm = itref_qp_norm[0]>itref_qp_norm[1] ? itref_qp_norm[0] : itref_qp_norm[1];
+		max_itref_qp_norm = itref_qp_norm[2]>max_itref_qp_norm ? itref_qp_norm[2] : max_itref_qp_norm;
+		max_itref_qp_norm = itref_qp_norm[3]>max_itref_qp_norm ? itref_qp_norm[3] : max_itref_qp_norm;
+
+		for(itref0=0; itref0<arg->itref_pred_max; itref0++)
+			{
 
 			if( \
 					(itref_qp_norm[0]<1e0*arg->res_g_max | itref_qp_norm[0]<1e-3*ws->res->res_max[0]) & \
@@ -1623,7 +1777,7 @@ void TREE_OCP_QP_IPM_DELTA_STEP(int kk, struct TREE_OCP_QP *qp, struct TREE_OCP_
 			if(ws->mask_constr)
 				{
 				// mask out disregarded constraints
-				//for(ii=0; ii<Nn; ii++)
+				//for(ii=0; ii<=N; ii++)
 				//	VECMUL(2*ns[ii], qp->d_mask+ii, 2*nb[ii]+2*ng[ii], ws->sol_step->ux+ii, nu[ii]+nx[ii], ws->sol_step->ux+ii, nu[ii]+nx[ii]);
 				VECMUL(cws->nc, qp->d_mask, 0, ws->sol_step->t, 0, ws->sol_step->t, 0);
 				VECMUL(cws->nc, qp->d_mask, 0, ws->sol_step->lam, 0, ws->sol_step->lam, 0);
@@ -1631,25 +1785,28 @@ void TREE_OCP_QP_IPM_DELTA_STEP(int kk, struct TREE_OCP_QP *qp, struct TREE_OCP_
 
 			for(ii=0; ii<Nn; ii++)
 				AXPY(nu[ii]+nx[ii]+2*ns[ii], 1.0, ws->sol_itref->ux+ii, 0, ws->sol_step->ux+ii, 0, ws->sol_step->ux+ii, 0);
-			for(ii=0; ii<Nn-1; ii++) // ??????????
+			for(ii=0; ii<Nn-1; ii++)
 				AXPY(nx[ii+1], 1.0, ws->sol_itref->pi+ii, 0, ws->sol_step->pi+ii, 0, ws->sol_step->pi+ii, 0);
 			for(ii=0; ii<Nn; ii++)
 				AXPY(2*nb[ii]+2*ng[ii]+2*ns[ii], 1.0, ws->sol_itref->lam+ii, 0, ws->sol_step->lam+ii, 0, ws->sol_step->lam+ii, 0);
 			for(ii=0; ii<Nn; ii++)
 				AXPY(2*nb[ii]+2*ng[ii]+2*ns[ii], 1.0, ws->sol_itref->t+ii, 0, ws->sol_step->t+ii, 0, ws->sol_step->t+ii, 0);
 
-			}
-		if(itref0==arg->itref_pred_max)
-			{
+			itref_qp_norm0[0] = itref_qp_norm[0];
+			itref_qp_norm0[1] = itref_qp_norm[1];
+			itref_qp_norm0[2] = itref_qp_norm[2];
+			itref_qp_norm0[3] = itref_qp_norm[3];
+			REAL max_itref_qp_norm0 = max_itref_qp_norm;
+
 			TREE_OCP_QP_RES_COMPUTE_LIN(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_workspace);
-			if(ws->mask_constr)
-				{
-				// mask out disregarded constraints
-				//for(ii=0; ii<Nn; ii++)
-				//	VECMUL(2*ns[ii], qp->d_mask+ii, 2*nb[ii]+2*ng[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii]);
-				VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_d, 0, ws->res_itref->res_d, 0);
-				VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_m, 0, ws->res_itref->res_m, 0);
-				}
+			//if(ws->mask_constr)
+			//	{
+			//	// mask out disregarded constraints
+			//	//for(ii=0; ii<=N; ii++)
+			//	//	VECMUL(2*ns[ii], qp->d_mask+ii, 2*nb[ii]+2*ng[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii]);
+			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_d, 0, ws->res_itref->res_d, 0);
+			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_m, 0, ws->res_itref->res_m, 0);
+			//	}
 			TREE_OCP_QP_RES_COMPUTE_INF_NORM(ws->res_itref);
 			itref_qp_norm[0] = ws->res_itref->res_max[0];
 			itref_qp_norm[1] = ws->res_itref->res_max[1];
@@ -1657,21 +1814,57 @@ void TREE_OCP_QP_IPM_DELTA_STEP(int kk, struct TREE_OCP_QP *qp, struct TREE_OCP_
 			itref_qp_norm[3] = ws->res_itref->res_max[3];
 			if(kk+1<ws->stat_max)
 				{
-				stat[stat_m*(kk+1)+15] = itref_qp_norm[0];
-				stat[stat_m*(kk+1)+16] = itref_qp_norm[1];
-				stat[stat_m*(kk+1)+17] = itref_qp_norm[2];
-				stat[stat_m*(kk+1)+18] = itref_qp_norm[3];
+				stat[stat_m*(kk+1)+16] = itref_qp_norm[0];
+				stat[stat_m*(kk+1)+17] = itref_qp_norm[1];
+				stat[stat_m*(kk+1)+18] = itref_qp_norm[2];
+				stat[stat_m*(kk+1)+19] = itref_qp_norm[3];
 				}
+
+			REAL max_itref_qp_norm = itref_qp_norm[0]>itref_qp_norm[1] ? itref_qp_norm[0] : itref_qp_norm[1];
+			max_itref_qp_norm = itref_qp_norm[2]>max_itref_qp_norm ? itref_qp_norm[2] : max_itref_qp_norm;
+			max_itref_qp_norm = itref_qp_norm[3]>max_itref_qp_norm ? itref_qp_norm[3] : max_itref_qp_norm;
+
+			if(max_itref_qp_norm>=max_itref_qp_norm0) // last itref step actually made worse
+				{
+				// remove last itref step
+				for(ii=0; ii<Nn; ii++)
+					AXPY(nu[ii]+nx[ii]+2*ns[ii], -1.0, ws->sol_itref->ux+ii, 0, ws->sol_step->ux+ii, 0, ws->sol_step->ux+ii, 0);
+				for(ii=0; ii<Nn-1; ii++)
+					AXPY(nx[ii+1], -1.0, ws->sol_itref->pi+ii, 0, ws->sol_step->pi+ii, 0, ws->sol_step->pi+ii, 0);
+				for(ii=0; ii<Nn; ii++)
+					AXPY(2*nb[ii]+2*ng[ii]+2*ns[ii], -1.0, ws->sol_itref->lam+ii, 0, ws->sol_step->lam+ii, 0, ws->sol_step->lam+ii, 0);
+				for(ii=0; ii<Nn; ii++)
+					AXPY(2*nb[ii]+2*ng[ii]+2*ns[ii], -1.0, ws->sol_itref->t+ii, 0, ws->sol_step->t+ii, 0, ws->sol_step->t+ii, 0);
+
+				// restore norm of lin residuals
+				itref_qp_norm[0] = itref_qp_norm0[0];
+				itref_qp_norm[1] = itref_qp_norm0[1];
+				itref_qp_norm[2] = itref_qp_norm0[2];
+				itref_qp_norm[3] = itref_qp_norm0[3];
+				if(kk+1<ws->stat_max)
+					{
+					ws->stat[ws->stat_m*(kk+1)+16] = itref_qp_norm[0];
+					ws->stat[ws->stat_m*(kk+1)+17] = itref_qp_norm[1];
+					ws->stat[ws->stat_m*(kk+1)+18] = itref_qp_norm[2];
+					ws->stat[ws->stat_m*(kk+1)+19] = itref_qp_norm[3];
+					}
+				break;
+				}
+
 			}
+
 		}
 
 	if(kk+1<ws->stat_max)
-		stat[stat_m*(kk+1)+13] = itref0;
+		stat[stat_m*(kk+1)+14] = itref0;
 
 	// alpha
 	COMPUTE_ALPHA_QP(cws);
 	if(kk+1<ws->stat_max)
-		stat[stat_m*(kk+1)+0] = cws->alpha;
+		{
+		stat[stat_m*(kk+1)+0] = cws->alpha_prim;
+		stat[stat_m*(kk+1)+1] = cws->alpha_dual;
+		}
 
 	// Mehrotra's predictor-corrector
 	if(arg->pred_corr==1)
@@ -1679,12 +1872,12 @@ void TREE_OCP_QP_IPM_DELTA_STEP(int kk, struct TREE_OCP_QP *qp, struct TREE_OCP_
 		// mu_aff
 		COMPUTE_MU_AFF_QP(cws);
 		if(kk+1<ws->stat_max)
-			stat[stat_m*(kk+1)+1] = cws->mu_aff;
+			stat[stat_m*(kk+1)+2] = cws->mu_aff;
 
 		tmp = cws->mu_aff/cws->mu;
 		cws->sigma = tmp*tmp*tmp;
 		if(kk+1<ws->stat_max)
-			stat[stat_m*(kk+1)+2] = cws->sigma;
+			stat[stat_m*(kk+1)+3] = cws->sigma;
 
 		COMPUTE_CENTERING_CORRECTION_QP(cws);
 		if(ws->mask_constr)
@@ -1709,8 +1902,8 @@ void TREE_OCP_QP_IPM_DELTA_STEP(int kk, struct TREE_OCP_QP *qp, struct TREE_OCP_
 		COMPUTE_ALPHA_QP(cws);
 		if(kk+1<ws->stat_max)
 			{
-			stat[stat_m*(kk+1)+3] = cws->alpha_prim;
-			stat[stat_m*(kk+1)+4] = cws->alpha_dual;
+			stat[stat_m*(kk+1)+4] = cws->alpha_prim;
+			stat[stat_m*(kk+1)+5] = cws->alpha_dual;
 			}
 
 		// conditional Mehrotra's predictor-corrector
@@ -1751,8 +1944,8 @@ void TREE_OCP_QP_IPM_DELTA_STEP(int kk, struct TREE_OCP_QP *qp, struct TREE_OCP_
 				COMPUTE_ALPHA_QP(cws);
 				if(kk+1<ws->stat_max)
 					{
-					stat[stat_m*(kk+1)+3] = cws->alpha_prim;
-					stat[stat_m*(kk+1)+4] = cws->alpha_dual;
+					stat[stat_m*(kk+1)+4] = cws->alpha_prim;
+					stat[stat_m*(kk+1)+5] = cws->alpha_dual;
 					}
 
 				}
@@ -1762,38 +1955,35 @@ void TREE_OCP_QP_IPM_DELTA_STEP(int kk, struct TREE_OCP_QP *qp, struct TREE_OCP_
 		iter_ref_step = 0;
 		if(arg->itref_corr_max>0)
 			{
+
+			TREE_OCP_QP_RES_COMPUTE_LIN(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_workspace);
+			//if(ws->mask_constr)
+			//	{
+			//	// mask out disregarded constraints
+			//	//for(ii=0; ii<=N; ii++)
+			//	//	VECMUL(2*ns[ii], qp->d_mask+ii, 2*nb[ii]+2*ng[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii]);
+			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_d, 0, ws->res_itref->res_d, 0);
+			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_m, 0, ws->res_itref->res_m, 0);
+			//	}
+			TREE_OCP_QP_RES_COMPUTE_INF_NORM(ws->res_itref);
+			itref_qp_norm[0] = ws->res_itref->res_max[0];
+			itref_qp_norm[1] = ws->res_itref->res_max[1];
+			itref_qp_norm[2] = ws->res_itref->res_max[2];
+			itref_qp_norm[3] = ws->res_itref->res_max[3];
+			if(kk+1<ws->stat_max)
+				{
+				stat[stat_m*(kk+1)+16] = itref_qp_norm[0];
+				stat[stat_m*(kk+1)+17] = itref_qp_norm[1];
+				stat[stat_m*(kk+1)+18] = itref_qp_norm[2];
+				stat[stat_m*(kk+1)+19] = itref_qp_norm[3];
+				}
+
+			REAL max_itref_qp_norm = itref_qp_norm[0]>itref_qp_norm[1] ? itref_qp_norm[0] : itref_qp_norm[1];
+			max_itref_qp_norm = itref_qp_norm[2]>max_itref_qp_norm ? itref_qp_norm[2] : max_itref_qp_norm;
+			max_itref_qp_norm = itref_qp_norm[3]>max_itref_qp_norm ? itref_qp_norm[3] : max_itref_qp_norm;
+
 			for(itref1=0; itref1<arg->itref_corr_max; itref1++)
 				{
-
-				TREE_OCP_QP_RES_COMPUTE_LIN(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_workspace);
-				if(ws->mask_constr)
-					{
-					// mask out disregarded constraints
-					//for(ii=0; ii<Nn; ii++)
-					//	VECMUL(2*ns[ii], qp->d_mask+ii, 2*nb[ii]+2*ng[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii]);
-					VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_d, 0, ws->res_itref->res_d, 0);
-					VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_m, 0, ws->res_itref->res_m, 0);
-					}
-				TREE_OCP_QP_RES_COMPUTE_INF_NORM(ws->res_itref);
-				itref_qp_norm[0] = ws->res_itref->res_max[0];
-				itref_qp_norm[1] = ws->res_itref->res_max[1];
-				itref_qp_norm[2] = ws->res_itref->res_max[2];
-				itref_qp_norm[3] = ws->res_itref->res_max[3];
-				if(kk+1<ws->stat_max)
-					{
-					stat[stat_m*(kk+1)+15] = itref_qp_norm[0];
-					stat[stat_m*(kk+1)+16] = itref_qp_norm[1];
-					stat[stat_m*(kk+1)+17] = itref_qp_norm[2];
-					stat[stat_m*(kk+1)+18] = itref_qp_norm[3];
-					}
-
-				if(itref1==0)
-					{
-					itref_qp_norm0[0] = itref_qp_norm[0];
-					itref_qp_norm0[1] = itref_qp_norm[1];
-					itref_qp_norm0[2] = itref_qp_norm[2];
-					itref_qp_norm0[3] = itref_qp_norm[3];
-					}
 
 				if( \
 						(itref_qp_norm[0]<1e0*arg->res_g_max | itref_qp_norm[0]<1e-3*ws->res->res_max[0]) & \
@@ -1809,7 +1999,7 @@ void TREE_OCP_QP_IPM_DELTA_STEP(int kk, struct TREE_OCP_QP *qp, struct TREE_OCP_
 				if(ws->mask_constr)
 					{
 					// mask out disregarded constraints
-					//for(ii=0; ii<Nn; ii++)
+					//for(ii=0; ii<=N; ii++)
 					//	VECMUL(2*ns[ii], qp->d_mask+ii, 2*nb[ii]+2*ng[ii], ws->sol_step->ux+ii, nu[ii]+nx[ii], ws->sol_step->ux+ii, nu[ii]+nx[ii]);
 					VECMUL(cws->nc, qp->d_mask, 0, ws->sol_step->t, 0, ws->sol_step->t, 0);
 					VECMUL(cws->nc, qp->d_mask, 0, ws->sol_step->lam, 0, ws->sol_step->lam, 0);
@@ -1818,25 +2008,28 @@ void TREE_OCP_QP_IPM_DELTA_STEP(int kk, struct TREE_OCP_QP *qp, struct TREE_OCP_
 
 				for(ii=0; ii<Nn; ii++)
 					AXPY(nu[ii]+nx[ii]+2*ns[ii], 1.0, ws->sol_itref->ux+ii, 0, ws->sol_step->ux+ii, 0, ws->sol_step->ux+ii, 0);
-				for(ii=0; ii<Nn-1; ii++) // ????????
+				for(ii=0; ii<Nn-1; ii++)
 					AXPY(nx[ii+1], 1.0, ws->sol_itref->pi+ii, 0, ws->sol_step->pi+ii, 0, ws->sol_step->pi+ii, 0);
 				for(ii=0; ii<Nn; ii++)
 					AXPY(2*nb[ii]+2*ng[ii]+2*ns[ii], 1.0, ws->sol_itref->lam+ii, 0, ws->sol_step->lam+ii, 0, ws->sol_step->lam+ii, 0);
 				for(ii=0; ii<Nn; ii++)
 					AXPY(2*nb[ii]+2*ng[ii]+2*ns[ii], 1.0, ws->sol_itref->t+ii, 0, ws->sol_step->t+ii, 0, ws->sol_step->t+ii, 0);
 
-				}
-			if(itref1==arg->itref_corr_max)
-				{
+				itref_qp_norm0[0] = itref_qp_norm[0];
+				itref_qp_norm0[1] = itref_qp_norm[1];
+				itref_qp_norm0[2] = itref_qp_norm[2];
+				itref_qp_norm0[3] = itref_qp_norm[3];
+				REAL max_itref_qp_norm0 = max_itref_qp_norm;
+
 				TREE_OCP_QP_RES_COMPUTE_LIN(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_workspace);
-				if(ws->mask_constr)
-					{
-					// mask out disregarded constraints
-					//for(ii=0; ii<Nn; ii++)
-					//	VECMUL(2*ns[ii], qp->d_mask+ii, 2*nb[ii]+2*ng[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii]);
-					VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_d, 0, ws->res_itref->res_d, 0);
-					VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_m, 0, ws->res_itref->res_m, 0);
-					}
+				//if(ws->mask_constr)
+				//	{
+				//	// mask out disregarded constraints
+				//	//for(ii=0; ii<=N; ii++)
+				//	//	VECMUL(2*ns[ii], qp->d_mask+ii, 2*nb[ii]+2*ng[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii]);
+				//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_d, 0, ws->res_itref->res_d, 0);
+				//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_m, 0, ws->res_itref->res_m, 0);
+				//	}
 				TREE_OCP_QP_RES_COMPUTE_INF_NORM(ws->res_itref);
 				itref_qp_norm[0] = ws->res_itref->res_max[0];
 				itref_qp_norm[1] = ws->res_itref->res_max[1];
@@ -1844,12 +2037,44 @@ void TREE_OCP_QP_IPM_DELTA_STEP(int kk, struct TREE_OCP_QP *qp, struct TREE_OCP_
 				itref_qp_norm[3] = ws->res_itref->res_max[3];
 				if(kk+1<ws->stat_max)
 					{
-					stat[stat_m*(kk+1)+15] = itref_qp_norm[0];
-					stat[stat_m*(kk+1)+16] = itref_qp_norm[1];
-					stat[stat_m*(kk+1)+17] = itref_qp_norm[2];
-					stat[stat_m*(kk+1)+18] = itref_qp_norm[3];
+					stat[stat_m*(kk+1)+16] = itref_qp_norm[0];
+					stat[stat_m*(kk+1)+17] = itref_qp_norm[1];
+					stat[stat_m*(kk+1)+18] = itref_qp_norm[2];
+					stat[stat_m*(kk+1)+19] = itref_qp_norm[3];
 					}
+
+				max_itref_qp_norm = itref_qp_norm[0]>itref_qp_norm[1] ? itref_qp_norm[0] : itref_qp_norm[1];
+				max_itref_qp_norm = itref_qp_norm[2]>max_itref_qp_norm ? itref_qp_norm[2] : max_itref_qp_norm;
+				max_itref_qp_norm = itref_qp_norm[3]>max_itref_qp_norm ? itref_qp_norm[3] : max_itref_qp_norm;
+
+				if(max_itref_qp_norm>=max_itref_qp_norm0) // last itref step actually made worse
+					{
+					// remove last itref step
+					for(ii=0; ii<Nn; ii++)
+						AXPY(nu[ii]+nx[ii]+2*ns[ii], -1.0, ws->sol_itref->ux+ii, 0, ws->sol_step->ux+ii, 0, ws->sol_step->ux+ii, 0);
+					for(ii=0; ii<Nn-1; ii++)
+						AXPY(nx[ii+1], -1.0, ws->sol_itref->pi+ii, 0, ws->sol_step->pi+ii, 0, ws->sol_step->pi+ii, 0);
+					for(ii=0; ii<Nn; ii++)
+						AXPY(2*nb[ii]+2*ng[ii]+2*ns[ii], -1.0, ws->sol_itref->lam+ii, 0, ws->sol_step->lam+ii, 0, ws->sol_step->lam+ii, 0);
+					for(ii=0; ii<Nn; ii++)
+						AXPY(2*nb[ii]+2*ng[ii]+2*ns[ii], -1.0, ws->sol_itref->t+ii, 0, ws->sol_step->t+ii, 0, ws->sol_step->t+ii, 0);
+					// restore norm of lin residuals
+					itref_qp_norm[0] = itref_qp_norm0[0];
+					itref_qp_norm[1] = itref_qp_norm0[1];
+					itref_qp_norm[2] = itref_qp_norm0[2];
+					itref_qp_norm[3] = itref_qp_norm0[3];
+					if(kk+1<ws->stat_max)
+						{
+						ws->stat[ws->stat_m*(kk+1)+16] = itref_qp_norm[0];
+						ws->stat[ws->stat_m*(kk+1)+17] = itref_qp_norm[1];
+						ws->stat[ws->stat_m*(kk+1)+18] = itref_qp_norm[2];
+						ws->stat[ws->stat_m*(kk+1)+19] = itref_qp_norm[3];
+						}
+					break;
+					}
+
 				}
+
 			}
 
 		if(iter_ref_step)
@@ -1858,8 +2083,8 @@ void TREE_OCP_QP_IPM_DELTA_STEP(int kk, struct TREE_OCP_QP *qp, struct TREE_OCP_
 			COMPUTE_ALPHA_QP(cws);
 			if(kk+1<ws->stat_max)
 				{
-				stat[stat_m*(kk+1)+3] = cws->alpha_prim;
-				stat[stat_m*(kk+1)+4] = cws->alpha_dual;
+				stat[stat_m*(kk+1)+4] = cws->alpha_prim;
+				stat[stat_m*(kk+1)+5] = cws->alpha_dual;
 				}
 			}
 
@@ -1868,14 +2093,14 @@ void TREE_OCP_QP_IPM_DELTA_STEP(int kk, struct TREE_OCP_QP *qp, struct TREE_OCP_
 		{
 		if(kk+1<ws->stat_max)
 			{
-			stat[stat_m*(kk+1)+15] = 0.0;
 			stat[stat_m*(kk+1)+16] = 0.0;
 			stat[stat_m*(kk+1)+17] = 0.0;
 			stat[stat_m*(kk+1)+18] = 0.0;
+			stat[stat_m*(kk+1)+19] = 0.0;
 			}
 		}
 	if(kk+1<ws->stat_max)
-		stat[stat_m*(kk+1)+14] = itref1;
+		stat[stat_m*(kk+1)+15] = itref1;
 
 	// TODO step length computation
 
@@ -1924,7 +2149,15 @@ void TREE_OCP_QP_IPM_SOLVE(struct TREE_OCP_QP *qp, struct TREE_OCP_QP_SOL *qp_so
 	cws->t_min_inv = arg->t_min>0 ? 1.0/arg->t_min : 1e30;
 	cws->tau_min = arg->tau_min;
 	cws->split_step = arg->split_step;
+	cws->m_safe = arg->m_safe;
 	cws->t_lam_min = arg->t_lam_min;
+
+	// alias qp
+	//cws->m = qp->m->pa;
+	for(ii=0; ii<cws->nc; ii++)
+		{
+		cws->m[ii] = qp->m->pa[ii]*qp->d_mask->pa[ii];
+		}
 
 	// alias qp vectors into qp_sol
 	cws->v = qp_sol->ux->pa;
@@ -2064,7 +2297,17 @@ void TREE_OCP_QP_IPM_SOLVE(struct TREE_OCP_QP *qp, struct TREE_OCP_QP_SOL *qp_so
 	BACKUP_VAR_QP(cws);
 
 	cws->alpha = 1.0;
+	cws->alpha_prim = 1.0;
+	cws->alpha_dual = 1.0;
 
+	{
+	REAL rtmp = 0.0;
+	VECNRM_INF(cws->nc, qp->m, 0, &rtmp);
+	if(rtmp==0.0)
+		cws->m_zero = 1;
+	else
+		cws->m_zero = 0;
+	}
 
 
 	// absolute IPM formulation
@@ -2085,24 +2328,32 @@ void TREE_OCP_QP_IPM_SOLVE(struct TREE_OCP_QP *qp, struct TREE_OCP_QP_SOL *qp_so
 		ws->qp_step->b = qp->b;
 		ws->qp_step->d = qp->d;
 		ws->qp_step->d_mask = qp->d_mask;
-		ws->qp_step->m = ws->tmp_m;
+		//ws->qp_step->m = ws->tmp_m;
+		ws->qp_step->m = ws->res->res_m;
 
 		// alias core workspace
-		cws->res_m = ws->qp_step->m->pa;
-		cws->res_m_bkp = ws->qp_step->m->pa; // TODO remove (as in dense qp) ???
+		// TODO restore !!!!!!!!!!!!!!!!!!!!!!!!!
+		//cws->res_m = ws->qp_step->m->pa;
+		//cws->res_m_bkp = ws->qp_step->m->pa; // TODO remove (as in dense qp) ???
 
 //		ws->valid_ric_vec = 1;
 
 
-		mu = VECMULDOT(cws->nc, qp_sol->lam, 0, qp_sol->t, 0, ws->tmp_m, 0);
+		//mu = VECMULDOT(cws->nc, qp_sol->lam, 0, qp_sol->t, 0, ws->tmp_m, 0);
+		VECMUL(cws->nc, qp_sol->lam, 0, qp_sol->t, 0, ws->res->res_m, 0);
+		AXPY(cws->nc, -1.0, qp->m, 0, ws->res->res_m, 0, ws->res->res_m, 0); // TODO not necessary if m is zero
+		if(ws->mask_constr)
+			VECMUL(cws->nc, qp->d_mask, 0, ws->res->res_m, 0, ws->res->res_m, 0); // TODO not necessary if m is zero
+		VECNRM_1(cws->nc, ws->res->res_m, 0, &mu);
 		//mu /= cws->nc;
 		mu *= cws->nc_mask_inv;
 		cws->mu = mu;
 
 		// IPM loop (absolute formulation)
 		for(kk=0; \
-				kk<arg->iter_max & \
-				cws->alpha>arg->alpha_min & \
+				kk < arg->iter_max & \
+				cws->alpha_prim > arg->alpha_min & \
+				cws->alpha_dual > arg->alpha_min & \
 				fabs(mu-tau_min) > arg->res_m_max \
 				; kk++)
 			{
@@ -2111,12 +2362,17 @@ void TREE_OCP_QP_IPM_SOLVE(struct TREE_OCP_QP *qp, struct TREE_OCP_QP_SOL *qp_so
 			TREE_OCP_QP_IPM_ABS_STEP(kk, qp, qp_sol, arg, ws);
 
 			// compute mu
-			mu = VECMULDOT(cws->nc, qp_sol->lam, 0, qp_sol->t, 0, ws->tmp_m, 0);
+			//mu = VECMULDOT(cws->nc, qp_sol->lam, 0, qp_sol->t, 0, ws->tmp_m, 0);
+			VECMUL(cws->nc, qp_sol->lam, 0, qp_sol->t, 0, ws->res->res_m, 0);
+			AXPY(cws->nc, -1.0, qp->m, 0, ws->res->res_m, 0, ws->res->res_m, 0); // TODO not necessary if m is zero
+			if(ws->mask_constr)
+				VECMUL(cws->nc, qp->d_mask, 0, ws->res->res_m, 0, ws->res->res_m, 0); // TODO not necessary if m is zero
+			VECNRM_1(cws->nc, ws->res->res_m, 0, &mu);
 			//mu /= cws->nc;
 			mu *= cws->nc_mask_inv;
 			cws->mu = mu;
 			if(kk+1<ws->stat_max)
-				stat[stat_m*(kk+1)+5] = mu;
+				stat[stat_m*(kk+1)+6] = mu;
 
 			}
 
@@ -2137,12 +2393,12 @@ void TREE_OCP_QP_IPM_SOLVE(struct TREE_OCP_QP *qp, struct TREE_OCP_QP_SOL *qp_so
 			// XXX it is already kk+1
 			if(kk<ws->stat_max)
 				{
-				stat[stat_m*(kk+0)+6] = qp_res_max[0];
-				stat[stat_m*(kk+0)+7] = qp_res_max[1];
-				stat[stat_m*(kk+0)+8] = qp_res_max[2];
-				stat[stat_m*(kk+0)+9] = qp_res_max[3];
-				stat[stat_m*(kk+0)+10] = ws->res->dual_gap;
-				stat[stat_m*(kk+0)+11] = ws->res->obj;
+				stat[stat_m*(kk+0)+7] = qp_res_max[0];
+				stat[stat_m*(kk+0)+8] = qp_res_max[1];
+				stat[stat_m*(kk+0)+9] = qp_res_max[2];
+				stat[stat_m*(kk+0)+10] = qp_res_max[3];
+				stat[stat_m*(kk+0)+11] = ws->res->dual_gap;
+				stat[stat_m*(kk+0)+12] = ws->res->obj;
 				}
 			}
 
@@ -2168,12 +2424,12 @@ void TREE_OCP_QP_IPM_SOLVE(struct TREE_OCP_QP *qp, struct TREE_OCP_QP_SOL *qp_so
 	// save infinity norm of residuals
 	if(0<ws->stat_max)
 		{
-		stat[stat_m*(0)+6] = qp_res_max[0];
-		stat[stat_m*(0)+7] = qp_res_max[1];
-		stat[stat_m*(0)+8] = qp_res_max[2];
-		stat[stat_m*(0)+9] = qp_res_max[3];
-		stat[stat_m*(0)+10] = ws->res->dual_gap;
-		stat[stat_m*(0)+11] = ws->res->obj;
+		stat[stat_m*(0)+7] = qp_res_max[0];
+		stat[stat_m*(0)+8] = qp_res_max[1];
+		stat[stat_m*(0)+9] = qp_res_max[2];
+		stat[stat_m*(0)+10] = qp_res_max[3];
+		stat[stat_m*(0)+11] = ws->res->dual_gap;
+		stat[stat_m*(0)+12] = ws->res->obj;
 		}
 
 
@@ -2186,13 +2442,14 @@ void TREE_OCP_QP_IPM_SOLVE(struct TREE_OCP_QP *qp, struct TREE_OCP_QP_SOL *qp_so
 	VECNRM_INF(cws->nc, ws->tmp_m, 0, &res_m_tau);
 
 	// IPM loop
-	for(kk=0; kk<arg->iter_max & \
-			cws->alpha>arg->alpha_min & \
-			(qp_res_max[0]>arg->res_g_max | \
-			qp_res_max[1]>arg->res_b_max | \
-			qp_res_max[2]>arg->res_d_max | \
+	for(kk=0; kk < arg->iter_max & \
+			cws->alpha_prim > arg->alpha_min & \
+			cws->alpha_dual > arg->alpha_min & \
+			(qp_res_max[0] > arg->res_g_max | \
+			qp_res_max[1] > arg->res_b_max | \
+			qp_res_max[2] > arg->res_d_max | \
 			res_m_tau > arg->res_m_max | \
-			ws->res->dual_gap>arg->dual_gap_max) \
+			ws->res->dual_gap > arg->dual_gap_max) \
 			; kk++)
 		{
 
@@ -2215,13 +2472,13 @@ void TREE_OCP_QP_IPM_SOLVE(struct TREE_OCP_QP *qp, struct TREE_OCP_QP_SOL *qp_so
 		// save infinity norm of residuals
 		if(kk+1<ws->stat_max)
 			{
-			stat[stat_m*(kk+1)+5] = ws->res->res_mu;
-			stat[stat_m*(kk+1)+6] = qp_res_max[0];
-			stat[stat_m*(kk+1)+7] = qp_res_max[1];
-			stat[stat_m*(kk+1)+8] = qp_res_max[2];
-			stat[stat_m*(kk+1)+9] = qp_res_max[3];
-			stat[stat_m*(kk+1)+10] = ws->res->dual_gap;
-			stat[stat_m*(kk+1)+11] = ws->res->obj;
+			stat[stat_m*(kk+1)+6] = ws->res->res_mu;
+			stat[stat_m*(kk+1)+7] = qp_res_max[0];
+			stat[stat_m*(kk+1)+8] = qp_res_max[1];
+			stat[stat_m*(kk+1)+9] = qp_res_max[2];
+			stat[stat_m*(kk+1)+10] = qp_res_max[3];
+			stat[stat_m*(kk+1)+11] = ws->res->dual_gap;
+			stat[stat_m*(kk+1)+12] = ws->res->obj;
 			}
 
 		AXPY(cws->nc, -tau_min, qp->d_mask, 0, ws->res->res_m, 0, ws->tmp_m, 0);
@@ -2242,7 +2499,7 @@ set_status:
 		// max iteration number reached
 		ws->status = MAX_ITER;
 		}
-	else if(cws->alpha <= arg->alpha_min)
+	else if(cws->alpha_prim <= arg->alpha_min || cws->alpha_dual <= arg->alpha_min)
 		{
 		// min step lenght
 		ws->status = MIN_STEP;

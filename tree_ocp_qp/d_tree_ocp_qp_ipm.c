@@ -61,6 +61,7 @@
 
 
 
+#define AXPBY blasfeo_daxpby
 #define AXPY blasfeo_daxpy
 #define BACKUP_RES_M d_backup_res_m
 #define BACKUP_VAR_QP d_backup_var_qp
@@ -108,6 +109,7 @@
 #define VECMUL blasfeo_dvecmul
 #define VECMULDOT blasfeo_dvecmuldot
 #define VECNRM_INF blasfeo_dvecnrm_inf
+#define VECNRM_1 blasfeo_dvecnrm_1
 #define VECSC blasfeo_dvecsc
 
 // arg
@@ -115,6 +117,7 @@
 #define TREE_OCP_QP_IPM_ARG_CREATE d_tree_ocp_qp_ipm_arg_create
 #define TREE_OCP_QP_IPM_ARG_SET_DEFAULT d_tree_ocp_qp_ipm_arg_set_default
 #define TREE_OCP_QP_IPM_ARG_SET_ITER_MAX d_tree_ocp_qp_ipm_arg_set_iter_max
+#define TREE_OCP_QP_IPM_ARG_SET d_tree_ocp_qp_ipm_arg_set
 #define TREE_OCP_QP_IPM_ARG_SET_ALPHA_MIN d_tree_ocp_qp_ipm_arg_set_alpha_min
 #define TREE_OCP_QP_IPM_ARG_SET_MU0 d_tree_ocp_qp_ipm_arg_set_mu0
 #define TREE_OCP_QP_IPM_ARG_SET_TOL_STAT d_tree_ocp_qp_ipm_arg_set_tol_stat
@@ -125,6 +128,8 @@
 #define TREE_OCP_QP_IPM_ARG_SET_REG_PRIM d_tree_ocp_qp_ipm_arg_set_reg_prim
 #define TREE_OCP_QP_IPM_ARG_SET_WARM_START d_tree_ocp_qp_ipm_arg_set_warm_start
 #define TREE_OCP_QP_IPM_ARG_SET_PRED_CORR d_tree_ocp_qp_ipm_arg_set_pred_corr
+#define TREE_OCP_QP_IPM_ARG_SET_ITREF_CORR_MAX d_tree_ocp_qp_ipm_arg_set_itref_corr_max
+#define TREE_OCP_QP_IPM_ARG_SET_LQ_FACT d_tree_ocp_qp_ipm_arg_set_lq_fact
 #define TREE_OCP_QP_IPM_ARG_SET_COND_PRED_CORR d_tree_ocp_qp_ipm_arg_set_cond_pred_corr
 #define TREE_OCP_QP_IPM_ARG_SET_COMP_DUAL_SOL_EQ d_tree_ocp_qp_ipm_arg_set_comp_dual_sol_eq
 #define TREE_OCP_QP_IPM_ARG_SET_COMP_RES_EXIT d_tree_ocp_qp_ipm_arg_set_comp_res_exit
@@ -134,6 +139,7 @@
 #define TREE_OCP_QP_IPM_ARG_SET_LAM0_MIN d_tree_ocp_qp_ipm_arg_set_lam0_min
 #define TREE_OCP_QP_IPM_ARG_SET_T0_MIN d_tree_ocp_qp_ipm_arg_set_t0_min
 #define TREE_OCP_QP_IPM_ARG_SET_SPLIT_STEP d_tree_ocp_qp_ipm_arg_set_split_step
+#define TREE_OCP_QP_IPM_ARG_SET_M_SAFE d_tree_ocp_qp_ipm_arg_set_m_safe
 #define TREE_OCP_QP_IPM_ARG_SET_T_LAM_MIN d_tree_ocp_qp_ipm_arg_set_t_lam_min
 #define TREE_OCP_QP_IPM_ARG_GET d_tree_ocp_qp_ipm_arg_get
 #define TREE_OCP_QP_IPM_ARG_GET_LAM0_MIN d_tree_ocp_qp_ipm_arg_get_lam0_min

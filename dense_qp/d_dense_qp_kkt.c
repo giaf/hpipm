@@ -55,6 +55,10 @@
 
 
 
+#define MATEL BLASFEO_DMATEL
+
+
+
 #define AXPY blasfeo_daxpy
 #define COLIN blasfeo_dcolin
 #define COLPE blasfeo_dcolpe
@@ -84,7 +88,7 @@
 #define GELQF_WORKSIZE blasfeo_dgelqf_worksize
 #define GEMM_L_DIAG blasfeo_dgemm_dn
 #define GEMM_NT blasfeo_dgemm_nt
-#define GEMM_R_DIAG blasfeo_dgemm_nd
+#define GEMM_ND blasfeo_dgemm_nd
 #define GEMV_DIAG blasfeo_dgemv_d
 #define GEMV_N blasfeo_dgemv_n
 #define GEMV_T blasfeo_dgemv_t
@@ -92,6 +96,8 @@
 #define GETR blasfeo_dgetr
 #define GETRF_RP blasfeo_dgetrf_rp
 #define ORGLQ blasfeo_dorglq
+#define PACK_TRAN_MAT blasfeo_pack_tran_dmat
+#define PACK_VEC blasfeo_pack_dvec
 #define POTRF_L blasfeo_dpotrf_l
 #define POTRF_L_MN blasfeo_dpotrf_l_mn
 #define PSTRF_L dpstrf_l_libstr
@@ -119,6 +125,7 @@
 #define TRSV_UNN blasfeo_dtrsv_unn
 #define TRTR_L blasfeo_dtrtr_l
 #define TRTR_U blasfeo_dtrtr_u
+#define UNPACK_MAT blasfeo_unpack_dmat
 #define VECAD_SP blasfeo_dvecad_sp
 #define VECCP blasfeo_dveccp
 #define VECEX_SP blasfeo_dvecex_sp

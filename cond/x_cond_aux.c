@@ -242,7 +242,7 @@ void COND_RSQRQ(struct OCP_QP *ocp_qp, struct STRMAT *RSQrq2, struct STRVEC *rqz
 	struct STRMAT *GammaQ = cond_ws->GammaQ;
 	struct STRVEC *tmp_nuxM = cond_ws->tmp_nuxM;
 
-	int nn;
+	int ii, nn;
 
 	int nu2 = 0; // sum of all nu
 	for(nn=0; nn<=N; nn++)
@@ -251,109 +251,73 @@ void COND_RSQRQ(struct OCP_QP *ocp_qp, struct STRMAT *RSQrq2, struct STRVEC *rqz
 	int nub = nu2; // backward partial sum
 	int nuf = 0; // forward partial sum
 
+	int square_root_alg = cond_arg->square_root_alg;
+
 	if(cond_arg->cond_alg==0) // N2 nx3
 		{
-		if(cond_arg->square_root_alg)
+		//printf("\nsquare root alg %d\n", square_root_alg);
+
+		// final stage
+		GECP(nu[N]+nx[N], nu[N]+nx[N], &RSQrq[N], 0, 0, &L[N], 0, 0);
+		ROWIN(nu[N]+nx[N], 1.0, &rqz[N], 0, &L[N], nu[N]+nx[N], 0);
+
+		nub -= nu[N];
+
+		// D
+		TRCP_L(nu[N], &L[N], 0, 0, &RSQrq2[0], nuf, nuf);
+
+		GEMM_NN(nub+nx[0]+1, nu[N], nx[N], 1.0, &Gamma[N-1], 0, 0, &L[N], nu[N], 0, 0.0, &RSQrq2[0], nuf+nu[N], nuf, &RSQrq2[0], nuf+nu[N], nuf);
+
+		// m
+		GEAD(1, nu[N], 1.0, &L[N], nu[N]+nx[N], 0, &RSQrq2[0], nu2+nx[0], nuf);
+
+		nuf += nu[N];
+
+		// middle stages
+		for(nn=0; nn<=N-1; nn++)
 			{
+			square_root_alg = cond_arg->square_root_alg; // restore algorithm
 
-			// final stage
-			nub -= nu[N];
-
-			GECP(nu[N]+nx[N], nu[N]+nx[N], &RSQrq[N], 0, 0, &L[N], 0, 0);
-			ROWIN(nu[N]+nx[N], 1.0, &rqz[N], 0, &L[N], nu[N]+nx[N], 0);
-
-			// D
-			TRCP_L(nu[N], &L[N], 0, 0, &RSQrq2[0], nuf, nuf);
-
-			GEMM_NN(nub+nx[0]+1, nu[N], nx[N], 1.0, &Gamma[N-1], 0, 0, &L[N], nu[N], 0, 0.0, &RSQrq2[0], nuf+nu[N], nuf, &RSQrq2[0], nuf+nu[N], nuf);
-
-			// m
-			GEAD(1, nu[N], 1.0, &L[N], nu[N]+nx[N], 0, &RSQrq2[0], nu2+nx[0], nuf);
-
-			nuf += nu[N];
-
-
-			// middle stages
-			for(nn=0; nn<N-1; nn++)
+			if(square_root_alg)
 				{
-				nub -= nu[N-nn-1];
-
+				//printf("stage %d square root 1\n", nn);
 #if defined(LA_HIGH_PERFORMANCE)
 				GECP(nx[N-nn]+1, nx[N-nn], &L[N-nn], nu[N-nn], nu[N-nn], Lx, 0, 0);
-
 				POTRF_L_MN(nx[N-nn]+1, nx[N-nn], Lx, 0, 0, Lx, 0, 0);
 #else
 				POTRF_L_MN(nx[N-nn]+1, nx[N-nn], &L[N-nn], nu[N-nn], nu[N-nn], Lx, 0, 0);
 #endif
-				ROWIN(nx[N-nn], 1.0, &b[N-nn-1], 0, &BAbt[N-nn-1], nu[N-nn-1]+nx[N-nn-1], 0);
-				TRMM_RLNN(nu[N-nn-1]+nx[N-nn-1]+1, nx[N-nn], 1.0, Lx, 0, 0, &BAbt[N-nn-1], 0, 0, AL, 0, 0);
-				GEAD(1, nx[N-nn], 1.0, Lx, nx[N-nn], 0, AL, nu[N-nn-1]+nx[N-nn-1], 0);
 
-				ROWIN(nu[N-nn-1]+nx[N-nn-1], 1.0, &rqz[N-nn-1], 0, &RSQrq[N-nn-1], nu[N-nn-1]+nx[N-nn-1], 0);
-				SYRK_LN_MN(nu[N-nn-1]+nx[N-nn-1]+1, nu[N-nn-1]+nx[N-nn-1], nx[N-nn], 1.0, AL, 0, 0, AL, 0, 0, 1.0, &RSQrq[N-nn-1], 0, 0, &L[N-nn-1], 0, 0);
+				int singular = 0;
+				for(ii=0; ii<nx[N-nn]; ii++)
+					{
+					if((Lx)->dA[ii]==0.0)
+						{
+						singular = 1;
+						//printf("singular %d at stage %d\n", singular, nn);
+						break;
+						}
+					}
 
-				// D
-				TRCP_L(nu[N-nn-1], &L[N-nn-1], 0, 0, &RSQrq2[0], nuf, nuf);
+				if(singular)
+					{
+					//d_print_mat(1, nx[N-nn], (Lx)->dA, 1);
+					square_root_alg = 0; // try again with classical algorithm
+					}
+				else
+					{
+					ROWIN(nx[N-nn], 1.0, &b[N-nn-1], 0, &BAbt[N-nn-1], nu[N-nn-1]+nx[N-nn-1], 0);
+					TRMM_RLNN(nu[N-nn-1]+nx[N-nn-1]+1, nx[N-nn], 1.0, Lx, 0, 0, &BAbt[N-nn-1], 0, 0, AL, 0, 0);
+					GEAD(1, nx[N-nn], 1.0, Lx, nx[N-nn], 0, AL, nu[N-nn-1]+nx[N-nn-1], 0);
 
-				GEMM_NN(nub+nx[0]+1, nu[N-nn-1], nx[N-nn-1], 1.0, &Gamma[N-nn-2], 0, 0, &L[N-nn-1], nu[N-nn-1], 0, 0.0, &RSQrq2[0], nuf+nu[N-nn-1], nuf, &RSQrq2[0], nuf+nu[N-nn-1], nuf);
-
-				// m
-				GEAD(1, nu[N-nn-1], 1.0, &L[N-nn-1], nu[N-nn-1]+nx[N-nn-1], 0, &RSQrq2[0], nu2+nx[0], nuf);
-
-				nuf += nu[N-nn-1];
-
+					ROWIN(nu[N-nn-1]+nx[N-nn-1], 1.0, &rqz[N-nn-1], 0, &RSQrq[N-nn-1], nu[N-nn-1]+nx[N-nn-1], 0);
+					SYRK_LN_MN(nu[N-nn-1]+nx[N-nn-1]+1, nu[N-nn-1]+nx[N-nn-1], nx[N-nn], 1.0, AL, 0, 0, AL, 0, 0, 1.0, &RSQrq[N-nn-1], 0, 0, &L[N-nn-1], 0, 0);
+					}
 				}
 
-			// first stage
-			nn = N-1;
-
-#if defined(LA_HIGH_PERFORMANCE)
-			GECP(nx[N-nn]+1, nx[N-nn], &L[N-nn], nu[N-nn], nu[N-nn], Lx, 0, 0);
-
-			POTRF_L_MN(nx[N-nn]+1, nx[N-nn], Lx, 0, 0, Lx, 0, 0);
-#else
-			POTRF_L_MN(nx[N-nn]+1, nx[N-nn], &L[N-nn], nu[N-nn], nu[N-nn], Lx, 0, 0);
-#endif
-			ROWIN(nx[N-nn], 1.0, &b[N-nn-1], 0, &BAbt[N-nn-1], nu[N-nn-1]+nx[N-nn-1], 0);
-			TRMM_RLNN(nu[N-nn-1]+nx[N-nn-1]+1, nx[N-nn], 1.0, Lx, 0, 0, &BAbt[N-nn-1], 0, 0, AL, 0, 0);
-			GEAD(1, nx[N-nn], 1.0, Lx, nx[N-nn], 0, AL, nu[N-nn-1]+nx[N-nn-1], 0);
-
-			ROWIN(nu[N-nn-1]+nx[N-nn-1], 1.0, &rqz[N-nn-1], 0, &RSQrq[N-nn-1], nu[N-nn-1]+nx[N-nn-1], 0);
-			SYRK_LN_MN(nu[N-nn-1]+nx[N-nn-1]+1, nu[N-nn-1]+nx[N-nn-1], nx[N-nn], 1.0, AL, 0, 0, AL, 0, 0, 1.0, &RSQrq[N-nn-1], 0, 0, &L[N-nn-1], 0, 0);
-
-			// D, M, m, P, p
-		//	GECP(nu[0]+nx[0]+1, nu[0]+nx[0], &L[N-nn-1], 0, 0, &RSQrq2[0], nuf, nuf); // TODO dtrcp for 'rectangular' matrices
-			TRCP_L(nu[0]+nx[0], &L[N-nn-1], 0, 0, &RSQrq2[0], nuf, nuf); // TODO dtrcp for 'rectangular' matrices
-			GECP(1, nu[0]+nx[0], &L[N-nn-1], nu[0]+nx[0], 0, &RSQrq2[0], nuf+nu[0]+nx[0], nuf); // TODO dtrcp for 'rectangular' matrices
-			// m p
-			ROWEX(nu2+nx[0], 1.0, &RSQrq2[0], nu2+nx[0], 0, &rqz2[0], 0);
-
-			}
-		else
-			{
-
-			// final stage
-			nub -= nu[N];
-
-			GECP(nu[N]+nx[N], nu[N]+nx[N], &RSQrq[N], 0, 0, &L[N], 0, 0);
-			ROWIN(nu[N]+nx[N], 1.0, &rqz[N], 0, &L[N], nu[N]+nx[N], 0);
-
-			// D
-			TRCP_L(nu[N], &L[N], 0, 0, &RSQrq2[0], nuf, nuf);
-
-			GEMM_NN(nub+nx[0]+1, nu[N], nx[N], 1.0, &Gamma[N-1], 0, 0, &L[N], nu[N], 0, 0.0, &RSQrq2[0], nuf+nu[N], nuf, &RSQrq2[0], nuf+nu[N], nuf);
-
-			// m
-			GEAD(1, nu[N], 1.0, &L[N], nu[N]+nx[N], 0, &RSQrq2[0], nu2+nx[0], nuf);
-
-			nuf += nu[N];
-
-
-			// middle stages
-			for(nn=0; nn<N-1; nn++)
+			if(!square_root_alg)
 				{
-				nub -= nu[N-nn-1];
-
+				//printf("stage %d square root 0\n", nn);
 				TRCP_L(nx[N-nn], &L[N-nn], nu[N-nn], nu[N-nn], Lx, 0, 0);
 				TRTR_L(nx[N-nn], Lx, 0, 0, Lx, 0, 0);
 				ROWIN(nx[N-nn], 1.0, &b[N-nn-1], 0, &BAbt[N-nn-1], nu[N-nn-1]+nx[N-nn-1], 0);
@@ -362,6 +326,20 @@ void COND_RSQRQ(struct OCP_QP *ocp_qp, struct STRMAT *RSQrq2, struct STRVEC *rqz
 
 				ROWIN(nu[N-nn-1]+nx[N-nn-1], 1.0, &rqz[N-nn-1], 0, &RSQrq[N-nn-1], nu[N-nn-1]+nx[N-nn-1], 0);
 				SYRK_LN_MN(nu[N-nn-1]+nx[N-nn-1]+1, nu[N-nn-1]+nx[N-nn-1], nx[N-nn], 1.0, AL, 0, 0, BAbt+N-nn-1, 0, 0, 1.0, &RSQrq[N-nn-1], 0, 0, &L[N-nn-1], 0, 0);
+				}
+
+			if(nn==N-1) // first stage
+				{
+				// D, M, m, P, p
+			//	GECP(nu[0]+nx[0]+1, nu[0]+nx[0], &L[N-nn-1], 0, 0, &RSQrq2[0], nuf, nuf); // TODO dtrcp for 'rectangular' matrices
+				TRCP_L(nu[0]+nx[0], &L[N-nn-1], 0, 0, &RSQrq2[0], nuf, nuf); // TODO dtrcp for 'rectangular' matrices
+				GECP(1, nu[0]+nx[0], &L[N-nn-1], nu[0]+nx[0], 0, &RSQrq2[0], nuf+nu[0]+nx[0], nuf); // TODO dtrcp for 'rectangular' matrices
+				// m p
+				ROWEX(nu2+nx[0], 1.0, &RSQrq2[0], nu2+nx[0], 0, &rqz2[0], 0);
+				}
+			else // middle stages
+				{
+				nub -= nu[N-nn-1];
 
 				// D
 				TRCP_L(nu[N-nn-1], &L[N-nn-1], 0, 0, &RSQrq2[0], nuf, nuf);
@@ -372,29 +350,9 @@ void COND_RSQRQ(struct OCP_QP *ocp_qp, struct STRMAT *RSQrq2, struct STRVEC *rqz
 				GEAD(1, nu[N-nn-1], 1.0, &L[N-nn-1], nu[N-nn-1]+nx[N-nn-1], 0, &RSQrq2[0], nu2+nx[0], nuf);
 
 				nuf += nu[N-nn-1];
-
 				}
-
-			// first stage
-			nn = N-1;
-
-			TRCP_L(nx[N-nn], &L[N-nn], nu[N-nn], nu[N-nn], Lx, 0, 0);
-			TRTR_L(nx[N-nn], Lx, 0, 0, Lx, 0, 0);
-			ROWIN(nx[N-nn], 1.0, &b[N-nn-1], 0, &BAbt[N-nn-1], nu[N-nn-1]+nx[N-nn-1], 0);
-			GEMM_NT(nu[N-nn-1]+nx[N-nn-1]+1, nx[N-nn], nx[N-nn], 1.0, &BAbt[N-nn-1], 0, 0, Lx, 0, 0, 0.0, AL, 0, 0, AL, 0, 0); // TODO symm
-			GEAD(1, nx[N-nn], 1.0, L+N-nn, nu[N-nn]+nx[N-nn], nu[N-nn], AL, nu[N-nn-1]+nx[N-nn-1], 0);
-
-			ROWIN(nu[N-nn-1]+nx[N-nn-1], 1.0, &rqz[N-nn-1], 0, &RSQrq[N-nn-1], nu[N-nn-1]+nx[N-nn-1], 0);
-			SYRK_LN_MN(nu[N-nn-1]+nx[N-nn-1]+1, nu[N-nn-1]+nx[N-nn-1], nx[N-nn], 1.0, AL, 0, 0, BAbt+N-nn-1, 0, 0, 1.0, &RSQrq[N-nn-1], 0, 0, &L[N-nn-1], 0, 0);
-
-			// D, M, m, P, p
-		//	GECP(nu[0]+nx[0]+1, nu[0]+nx[0], &L[N-nn-1], 0, 0, &RSQrq2[0], nuf, nuf); // TODO dtrcp for 'rectangular' matrices
-			TRCP_L(nu[0]+nx[0], &L[N-nn-1], 0, 0, &RSQrq2[0], nuf, nuf); // TODO dtrcp for 'rectangular' matrices
-			GECP(1, nu[0]+nx[0], &L[N-nn-1], nu[0]+nx[0], 0, &RSQrq2[0], nuf+nu[0]+nx[0], nuf); // TODO dtrcp for 'rectangular' matrices
-			// m p
-			ROWEX(nu2+nx[0], 1.0, &RSQrq2[0], nu2+nx[0], 0, &rqz2[0], 0);
-
 			}
+
 		}
 	else // cond_alg==1, N3 nx2
 		{
@@ -837,7 +795,7 @@ void COND_RQ(struct OCP_QP *ocp_qp, struct STRVEC *rqz2, struct COND_QP_ARG *con
 
 
 
-void COND_DCTD(struct OCP_QP *ocp_qp, int *idxb2, struct STRMAT *DCt2, struct STRVEC *d2, struct STRVEC *d_mask2, int *idxs_rev2, struct STRVEC *Z2, struct STRVEC *rqz2, struct COND_QP_ARG *cond_arg, struct COND_QP_WS *cond_ws)
+void COND_DCTD(struct OCP_QP *ocp_qp, int *idxb2, struct STRMAT *DCt2, struct STRVEC *d2, struct STRVEC *d_mask2, int *idxe2, struct STRVEC *m2, int *idxs_rev2, struct STRVEC *Z2, struct STRVEC *rqz2, struct COND_QP_ARG *cond_arg, struct COND_QP_WS *cond_ws)
 	{
 
 	int N = ocp_qp->dim->N;
@@ -856,10 +814,15 @@ void COND_DCTD(struct OCP_QP *ocp_qp, int *idxb2, struct STRMAT *DCt2, struct ST
 	int *nb = ocp_qp->dim->nb;
 	int *ng = ocp_qp->dim->ng;
 	int *ns = ocp_qp->dim->ns;
+	int *nbxe = ocp_qp->dim->nbxe;
+	int *nbue = ocp_qp->dim->nbue;
+	int *nge = ocp_qp->dim->nge;
 
 	int **idxb = ocp_qp->idxb;
 	struct STRVEC *d = ocp_qp->d;
 	struct STRVEC *d_mask = ocp_qp->d_mask;
+	int **idxe = ocp_qp->idxe;
+	struct STRVEC *m = ocp_qp->m;
 	struct STRMAT *DCt = ocp_qp->DCt;
 	int **idxs_rev = ocp_qp->idxs_rev;
 	struct STRVEC *Z = ocp_qp->Z;
@@ -870,11 +833,13 @@ void COND_DCTD(struct OCP_QP *ocp_qp, int *idxb2, struct STRMAT *DCt2, struct ST
 		{
 		VECCP(2*nb[0]+2*ng[0]+2*ns[0], ocp_qp->d, 0, d2, 0);
 		VECCP(2*nb[0]+2*ng[0]+2*ns[0], ocp_qp->d_mask, 0, d_mask2, 0);
+		VECCP(2*nb[0]+2*ng[0]+2*ns[0], ocp_qp->m, 0, m2, 0);
 		GECP(nu[0]+nx[0], ng[0], ocp_qp->DCt, 0, 0, DCt2, 0, 0);
 		for(ii=0; ii<nb[0]; ii++) idxb2[ii] = ocp_qp->idxb[0][ii];
 		VECCP(2*ns[0], ocp_qp->Z, 0, Z2, 0);
 		VECCP(2*ns[0], ocp_qp->rqz, nu[0]+nx[0], rqz2, nu[0]+nx[0]); // XXX rqz2 offset
 		for(ii=0; ii<nb[0]+ng[0]; ii++) idxs_rev2[ii] = ocp_qp->idxs_rev[0][ii];
+		for(ii=0; ii<nbxe[0]+nbue[0]+nge[0]; ii++) idxe2[ii] = ocp_qp->idxe[0][ii];
 		return;
 		}
 
@@ -882,6 +847,7 @@ void COND_DCTD(struct OCP_QP *ocp_qp, int *idxb2, struct STRMAT *DCt2, struct ST
 	struct STRMAT *Gamma = cond_ws->Gamma;
 	struct STRVEC *Gammab = cond_ws->Gammab;
 	struct STRVEC *tmp_nbgM = cond_ws->tmp_nbgM;
+	int *idxe_mask = cond_ws->idxe_mask;
 
 
 	REAL *ptr_d_lb;
@@ -892,10 +858,14 @@ void COND_DCTD(struct OCP_QP *ocp_qp, int *idxb2, struct STRMAT *DCt2, struct ST
 	REAL *ptr_d_mask_ub;
 	REAL *ptr_d_mask_ls;
 	REAL *ptr_d_mask_us;
+	REAL *ptr_m_lb;
+	REAL *ptr_m_ub;
+	REAL *ptr_m_ls;
+	REAL *ptr_m_us;
 
 	int nu_tmp, ng_tmp;
 
-	int nu0, nx0, nb0, ng0, ns0;
+	int nu0, nx0, nb0, ng0, ns0, nbue0, nbxe0, nge0;
 
 	// problem size
 
@@ -922,6 +892,14 @@ void COND_DCTD(struct OCP_QP *ocp_qp, int *idxb2, struct STRMAT *DCt2, struct ST
 	int nb2 = nbb;
 	int nt2 = nb2 + ng2;
 
+	int nbe2 = nbue[0]+nbxe[0];
+	int nge2 = nge[0];
+	for(ii=1; ii<=N; ii++)
+		{
+		nbe2 += nbue[ii];
+		nge2 += nbxe[ii] + nge[ii];
+		}
+
 	REAL *d_lb3 = d2->pa+0;
 	REAL *d_ub3 = d2->pa+nb2+ng2;
 	REAL *d_lg3 = d2->pa+nb2;
@@ -934,6 +912,12 @@ void COND_DCTD(struct OCP_QP *ocp_qp, int *idxb2, struct STRMAT *DCt2, struct ST
 	REAL *d_mask_ug3 = d_mask2->pa+2*nb2+ng2;
 	REAL *d_mask_ls3 = d_mask2->pa+2*nb2+2*ng2;
 	REAL *d_mask_us3 = d_mask2->pa+2*nb2+2*ng2+ns2;
+	REAL *m_lb3 = m2->pa+0;
+	REAL *m_ub3 = m2->pa+nb2+ng2;
+	REAL *m_lg3 = m2->pa+nb2;
+	REAL *m_ug3 = m2->pa+2*nb2+ng2;
+	REAL *m_ls3 = m2->pa+2*nb2+2*ng2;
+	REAL *m_us3 = m2->pa+2*nb2+2*ng2+ns2;
 
 	// set constraint matrix to zero (it's 2 lower triangular matrices atm)
 	GESE(nu2+nx2, ng2, 0.0, &DCt2[0], 0, 0);
@@ -947,6 +931,8 @@ void COND_DCTD(struct OCP_QP *ocp_qp, int *idxb2, struct STRMAT *DCt2, struct ST
 	int ib = 0;
 	int ig = 0;
 	int is = 0; // XXX
+	int ibe = 0;
+	int ige = 0;
 
 	int idxb0, idxg0;
 
@@ -968,11 +954,27 @@ void COND_DCTD(struct OCP_QP *ocp_qp, int *idxb2, struct STRMAT *DCt2, struct ST
 		nb0 = nb[N-ii];
 		ng0 = ng[N-ii];
 		ns0 = ns[N-ii];
+		nbue0 = nbue[N-ii];
+		nbxe0 = nbxe[N-ii];
+		nge0 = nge[N-ii];
 		nu_tmp += nu0;
 		ptr_d_lb = d[N-ii].pa+0;
 		ptr_d_ub = d[N-ii].pa+nb0+ng0;
 		ptr_d_mask_lb = d_mask[N-ii].pa+0;
 		ptr_d_mask_ub = d_mask[N-ii].pa+nb0+ng0;
+		ptr_m_lb = m[N-ii].pa+0;
+		ptr_m_ub = m[N-ii].pa+nb0+ng0;
+		if(nb0>0)
+			{
+			// set idxe_mask
+			for(jj=0; jj<nb0+ng0; jj++)
+				idxe_mask[jj] = 0;
+			for(jj=0; jj<nbue0+nbxe0; jj++)
+				{
+				idx = idxe[N-ii][jj];
+				idxe_mask[idx] = 1;
+				}
+			}
 		for(jj=0; jj<nb0; jj++)
 			{
 			idxb0 = idxb[N-ii][jj];
@@ -982,11 +984,22 @@ void COND_DCTD(struct OCP_QP *ocp_qp, int *idxb2, struct STRMAT *DCt2, struct ST
 				d_ub3[ib] = ptr_d_ub[jj];
 				d_mask_lb3[ib] = ptr_d_mask_lb[jj];
 				d_mask_ub3[ib] = ptr_d_mask_ub[jj];
+				m_lb3[ib] = ptr_m_lb[jj];
+				m_ub3[ib] = ptr_m_ub[jj];
 				idxb2[ib] = nu_tmp - nu0 + idxb[N-ii][jj];
 				idx = idxs_rev[N-ii][jj];
 				if(idx>=0)
 					{
 					idxs_rev2[ib] = is + idx;
+					}
+				else
+					{
+					idxs_rev2[ib] = -1;
+					}
+				if(idxe_mask[jj]==1)
+					{
+					idxe2[ibe] = ib;
+					ibe++;
 					}
 				ib++;
 				}
@@ -999,11 +1012,22 @@ void COND_DCTD(struct OCP_QP *ocp_qp, int *idxb2, struct STRMAT *DCt2, struct ST
 				d_ug3[ig] = ptr_d_ub[jj] + tmp; // XXX
 				d_mask_lg3[ig] = ptr_d_mask_lb[jj];
 				d_mask_ug3[ig] = ptr_d_mask_ub[jj];
+				m_lg3[ig] = ptr_m_lb[jj];
+				m_ug3[ig] = ptr_m_ub[jj];
 				GECP(idx_gammab, 1, &Gamma[N-ii-1], 0, idx_g, &DCt2[0], nu_tmp, ig);
 				idx = idxs_rev[N-ii][jj];
 				if(idx>=0)
 					{
 					idxs_rev2[nb2+ig] = is + idx;
+					}
+				else
+					{
+					idxs_rev2[nb2+ig] = -1;
+					}
+				if(idxe_mask[jj]==1)
+					{
+					idxe2[nbe2+ige] = nb2+ig;
+					ige++;
 					}
 				ig++;
 				}
@@ -1018,11 +1042,27 @@ void COND_DCTD(struct OCP_QP *ocp_qp, int *idxb2, struct STRMAT *DCt2, struct ST
 	nb0 = nb[0];
 	ng0 = ng[0];
 	ns0 = ns[0];
+	nbue0 = nbue[0];
+	nbxe0 = nbxe[0];
+	nge0 = nge[0];
 	nu_tmp += nu0;
 	ptr_d_lb = d[0].pa+0;
 	ptr_d_ub = d[0].pa+nb0+ng0;
 	ptr_d_mask_lb = d_mask[0].pa+0;
 	ptr_d_mask_ub = d_mask[0].pa+nb0+ng0;
+	ptr_m_lb = m[0].pa+0;
+	ptr_m_ub = m[0].pa+nb0+ng0;
+	if(nb0>0)
+		{
+		// set idxe_mask
+		for(jj=0; jj<nb0+ng0; jj++)
+			idxe_mask[jj] = 0;
+		for(jj=0; jj<nbue0+nbxe0; jj++)
+			{
+			idx = idxe[0][jj];
+			idxe_mask[idx] = 1;
+			}
+		}
 	for(jj=0; jj<nb0; jj++)
 		{
 		idxb0 = idxb[0][jj];
@@ -1030,11 +1070,22 @@ void COND_DCTD(struct OCP_QP *ocp_qp, int *idxb2, struct STRMAT *DCt2, struct ST
 		d_ub3[ib] = ptr_d_ub[jj];
 		d_mask_lb3[ib] = ptr_d_mask_lb[jj];
 		d_mask_ub3[ib] = ptr_d_mask_ub[jj];
+		m_lb3[ib] = ptr_m_lb[jj];
+		m_ub3[ib] = ptr_m_ub[jj];
 		idxb2[ib] = nu_tmp - nu0 + idxb0;
 		idx = idxs_rev[0][jj];
 		if(idx>=0)
 			{
 			idxs_rev2[ib] = is + idx;
+			}
+		else
+			{
+			idxs_rev2[ib] = -1;
+			}
+		if(idxe_mask[jj]==1)
+			{
+			idxe2[ibe] = ib;
+			ibe++;
 			}
 		ib++;
 		}
@@ -1058,15 +1109,36 @@ void COND_DCTD(struct OCP_QP *ocp_qp, int *idxb2, struct STRMAT *DCt2, struct ST
 		nb0 = nb[N-ii];
 		ng0 = ng[N-ii];
 		ns0 = ns[N-ii];
+		nbue0 = nbue[N-ii];
+		nbxe0 = nbxe[N-ii];
+		nge0 = nge[N-ii];
 
 		if(ng0>0)
 			{
+			// set idxe_mask
+			for(jj=0; jj<nb0+ng0; jj++)
+				idxe_mask[jj] = 0;
+			for(jj=0; jj<nge0; jj++)
+				{
+				idx = idxe[N-ii][nbue0+nbxe0+jj];
+				idxe_mask[idx] = 1;
+				}
+			//
 			for(ig=0; ig<ng0; ig++)
 				{
 				idx = idxs_rev[N-ii][nb0+ig];
 				if(idx>=0)
 					{
 					idxs_rev2[nb2+nbg+ng_tmp+ig] = is + idx;
+					}
+				else
+					{
+					idxs_rev2[nb2+nbg+ng_tmp+ig] = -1;
+					}
+				if(idxe_mask[nb0+ig]==1)
+					{
+					idxe2[nbe2+ige] = nb2+nbg+ng_tmp+ig;
+					ige++;
 					}
 				}
 
@@ -1080,6 +1152,8 @@ void COND_DCTD(struct OCP_QP *ocp_qp, int *idxb2, struct STRMAT *DCt2, struct ST
 			VECCP(ng0, &d[N-ii], 2*nb0+ng0, d2, 2*nb2+ng2+nbg+ng_tmp);
 			VECCP(ng0, &d_mask[N-ii], nb0, d_mask2, nb2+nbg+ng_tmp);
 			VECCP(ng0, &d_mask[N-ii], 2*nb0+ng0, d_mask2, 2*nb2+ng2+nbg+ng_tmp);
+			VECCP(ng0, &m[N-ii], nb0, m2, nb2+nbg+ng_tmp);
+			VECCP(ng0, &m[N-ii], 2*nb0+ng0, m2, 2*nb2+ng2+nbg+ng_tmp);
 
 			GEMV_T(nx0, ng0, 1.0, &DCt[N-ii], nu0, 0, &Gammab[N-ii-1], 0, 0.0, tmp_nbgM, 0, tmp_nbgM, 0);
 
@@ -1107,15 +1181,36 @@ void COND_DCTD(struct OCP_QP *ocp_qp, int *idxb2, struct STRMAT *DCt2, struct ST
 	nb0 = nb[0];
 	ng0 = ng[0];
 	ns0 = ns[0];
+	nbue0 = nbue[0];
+	nbxe0 = nbxe[0];
+	nge0 = nge[0];
 
 	if(ng0>0)
 		{
+		// set idxe_mask
+		for(jj=0; jj<nb0+ng0; jj++)
+			idxe_mask[jj] = 0;
+		for(jj=0; jj<nge0; jj++)
+			{
+			idx = idxe[0][nbue0+nbxe0+jj];
+			idxe_mask[idx] = 1;
+			}
+		//
 		for(ig=0; ig<ng0; ig++)
 			{
 			idx = idxs_rev[0][nb0+ig];
 			if(idx>=0)
 				{
 				idxs_rev2[nb2+nbg+ng_tmp+ig] = is + idx;
+				}
+			else
+				{
+				idxs_rev2[nb2+nbg+ng_tmp+ig] = -1;
+				}
+			if(idxe_mask[nb0+ig]==1)
+				{
+				idxe2[nbe2+ige] = nb2+nbg+ng_tmp+ig;
+				ige++;
 				}
 			}
 
@@ -1125,6 +1220,8 @@ void COND_DCTD(struct OCP_QP *ocp_qp, int *idxb2, struct STRMAT *DCt2, struct ST
 		VECCP(ng0, &d[0], 2*nb0+ng0, d2, 2*nb2+ng2+nbg+ng_tmp);
 		VECCP(ng0, &d_mask[0], nb0, d_mask2, nb2+nbg+ng_tmp);
 		VECCP(ng0, &d_mask[0], 2*nb0+ng0, d_mask2, 2*nb2+ng2+nbg+ng_tmp);
+		VECCP(ng0, &m[0], nb0, m2, nb2+nbg+ng_tmp);
+		VECCP(ng0, &m[0], 2*nb0+ng0, m2, 2*nb2+ng2+nbg+ng_tmp);
 
 //		ng_tmp += ng[N-ii];
 
@@ -1146,6 +1243,8 @@ void COND_DCTD(struct OCP_QP *ocp_qp, int *idxb2, struct STRMAT *DCt2, struct ST
 		ptr_d_us = d[N-ii].pa+2*nb0+2*ng0+ns0;
 		ptr_d_mask_ls = d_mask[N-ii].pa+2*nb0+2*ng0;
 		ptr_d_mask_us = d_mask[N-ii].pa+2*nb0+2*ng0+ns0;
+		ptr_m_ls = m[N-ii].pa+2*nb0+2*ng0;
+		ptr_m_us = m[N-ii].pa+2*nb0+2*ng0+ns0;
 		for(jj=0; jj<ns0; jj++)
 			{
 			ptr_Z2[0+is+jj]   = ptr_Z[0+jj];
@@ -1156,6 +1255,8 @@ void COND_DCTD(struct OCP_QP *ocp_qp, int *idxb2, struct STRMAT *DCt2, struct ST
 			d_us3[0+is+jj]    = ptr_d_us[0+jj];
 			d_mask_ls3[0+is+jj]    = ptr_d_mask_ls[0+jj];
 			d_mask_us3[0+is+jj]    = ptr_d_mask_us[0+jj];
+			m_ls3[0+is+jj]    = ptr_m_ls[0+jj];
+			m_us3[0+is+jj]    = ptr_m_us[0+jj];
 			}
 		is += ns0;
 		}
@@ -1267,6 +1368,7 @@ void COND_DCT(struct OCP_QP *ocp_qp, int *idxb2, struct STRMAT *DCt2, int *idxs_
 
 	// middle stages
 	nu_tmp = 0;
+	is = 0;
 	for(ii=0; ii<N; ii++)
 		{
 		nx0 = nx[N-ii];
@@ -1288,10 +1390,15 @@ void COND_DCT(struct OCP_QP *ocp_qp, int *idxb2, struct STRMAT *DCt2, int *idxs_
 				idx = idxs_rev[N-ii][jj];
 				if(idx>=0)
 					{
-					idxs_rev2[ib] = is;
-					ptr_Z2[0+is]   = ptr_Z[0+idx];
-					ptr_Z2[ns2+is] = ptr_Z[ns0+idx];
-					is++;
+					//idxs_rev2[ib] = is;
+					//ptr_Z2[0+is]   = ptr_Z[0+idx];
+					//ptr_Z2[ns2+is] = ptr_Z[ns0+idx];
+					//is++;
+					idxs_rev2[ib] = is + idx;
+					}
+				else
+					{
+					idxs_rev2[ib] = -1;
 					}
 				ib++;
 				}
@@ -1302,15 +1409,21 @@ void COND_DCT(struct OCP_QP *ocp_qp, int *idxb2, struct STRMAT *DCt2, int *idxs_
 				idx = idxs_rev[N-ii][jj];
 				if(idx>=0)
 					{
-					idxs_rev2[nb2+ig] = is;
-					ptr_Z2[0+is]   = ptr_Z[0+idx];
-					ptr_Z2[ns2+is] = ptr_Z[ns0+idx];
-					is++;
+					//idxs_rev2[nb2+ig] = is;
+					//ptr_Z2[0+is]   = ptr_Z[0+idx];
+					//ptr_Z2[ns2+is] = ptr_Z[ns0+idx];
+					//is++;
+					idxs_rev2[nb2+ig] = is + idx;
+					}
+				else
+					{
+					idxs_rev2[nb2+ig] = -1;
 					}
 				ig++;
 				}
 			}
 		idx_gammab -= nu[N-1-ii];
+		is += ns0;
 		}
 
 	// initial stage: both inputs and states as box constraints
@@ -1331,13 +1444,19 @@ void COND_DCT(struct OCP_QP *ocp_qp, int *idxb2, struct STRMAT *DCt2, int *idxs_
 		idx = idxs_rev[0][jj];
 		if(idx>=0)
 			{
-			idxs_rev2[ib] = is;
-			ptr_Z2[0+is]   = ptr_Z[0+idx];
-			ptr_Z2[ns2+is] = ptr_Z[ns0+idx];
-			is++;
+			//idxs_rev2[ib] = is;
+			//ptr_Z2[0+is]   = ptr_Z[0+idx];
+			//ptr_Z2[ns2+is] = ptr_Z[ns0+idx];
+			//is++;
+			idxs_rev2[ib] = is + idx;
+			}
+		else
+			{
+			idxs_rev2[ib] = -1;
 			}
 		ib++;
 		}
+	is += ns0;
 
 	// XXX for now, just shift after box-to-general constraints
 	// better interleave them, to keep the block lower trianlgular structure !!!
@@ -1348,6 +1467,7 @@ void COND_DCT(struct OCP_QP *ocp_qp, int *idxb2, struct STRMAT *DCt2, int *idxs_
 
 	nu_tmp = 0;
 	ng_tmp = 0;
+	is = 0;
 	for(ii=0; ii<N; ii++)
 		{
 
@@ -1368,10 +1488,15 @@ void COND_DCT(struct OCP_QP *ocp_qp, int *idxb2, struct STRMAT *DCt2, int *idxs_
 				idx = idxs_rev[N-ii][nb0+ig];
 				if(idx>=0)
 					{
-					idxs_rev2[nb2+nbg+ng_tmp+ig] = is;
-					ptr_Z2[0+is]   = ptr_Z[0+idx];
-					ptr_Z2[ns2+is] = ptr_Z[ns0+idx];
-					is++;
+					//idxs_rev2[nb2+nbg+ng_tmp+ig] = is;
+					//ptr_Z2[0+is]   = ptr_Z[0+idx];
+					//ptr_Z2[ns2+is] = ptr_Z[ns0+idx];
+					//is++;
+					idxs_rev2[nb2+nbg+ng_tmp+ig] = is + idx;
+					}
+				else
+					{
+					idxs_rev2[nb2+nbg+ng_tmp+ig] = -1;
 					}
 				}
 
@@ -1391,6 +1516,7 @@ void COND_DCT(struct OCP_QP *ocp_qp, int *idxb2, struct STRMAT *DCt2, int *idxs_
 
 			}
 
+		is += ns0;
 		}
 
 	ii = N;
@@ -1412,10 +1538,15 @@ void COND_DCT(struct OCP_QP *ocp_qp, int *idxb2, struct STRMAT *DCt2, int *idxs_
 			idx = idxs_rev[0][nb0+ig];
 			if(idx>=0)
 				{
-				idxs_rev2[nb2+nbg+ng_tmp+ig] = is;
-				ptr_Z2[0+is]   = ptr_Z[0+idx];
-				ptr_Z2[ns2+is] = ptr_Z[ns0+idx];
-				is++;
+				//idxs_rev2[nb2+nbg+ng_tmp+ig] = is;
+				//ptr_Z2[0+is]   = ptr_Z[0+idx];
+				//ptr_Z2[ns2+is] = ptr_Z[ns0+idx];
+				//is++;
+				idxs_rev2[nb2+nbg+ng_tmp+ig] = is + idx;
+				}
+			else
+				{
+				idxs_rev2[nb2+nbg+ng_tmp+ig] = -1;
 				}
 
 			}
@@ -1425,6 +1556,21 @@ void COND_DCT(struct OCP_QP *ocp_qp, int *idxb2, struct STRMAT *DCt2, int *idxs_
 //		ng_tmp += ng[N-ii];
 
 		}
+	is += ns0;
+
+	// soft constraints
+	is = 0;
+	for(ii=0; ii<=N; ii++)
+		{
+		ns0 = ns[N-ii];
+		ptr_Z = Z[N-ii].pa;
+		for(jj=0; jj<ns0; jj++)
+			{
+			ptr_Z2[0+is+jj]   = ptr_Z[0+jj];
+			ptr_Z2[ns2+is+jj] = ptr_Z[ns0+jj];
+			}
+		is += ns0;
+		}
 
 	return;
 
@@ -1432,8 +1578,7 @@ void COND_DCT(struct OCP_QP *ocp_qp, int *idxb2, struct STRMAT *DCt2, int *idxs_
 
 
 
-// TODO cond m !!!!!!!!!!!
-void COND_D(struct OCP_QP *ocp_qp, struct STRVEC *d2, struct STRVEC *d_mask2, struct STRVEC *rqz2, struct COND_QP_ARG *cond_arg, struct COND_QP_WS *cond_ws)
+void COND_D(struct OCP_QP *ocp_qp, struct STRVEC *d2, struct STRVEC *d_mask2, int *idxe2, struct STRVEC *m2, struct STRVEC *rqz2, struct COND_QP_ARG *cond_arg, struct COND_QP_WS *cond_ws)
 	{
 
 	int N = ocp_qp->dim->N;
@@ -1452,10 +1597,15 @@ void COND_D(struct OCP_QP *ocp_qp, struct STRVEC *d2, struct STRVEC *d_mask2, st
 	int *nb = ocp_qp->dim->nb;
 	int *ng = ocp_qp->dim->ng;
 	int *ns = ocp_qp->dim->ns;
+	int *nbxe = ocp_qp->dim->nbxe;
+	int *nbue = ocp_qp->dim->nbue;
+	int *nge = ocp_qp->dim->nge;
 
 	int **idxb = ocp_qp->idxb;
 	struct STRVEC *d = ocp_qp->d;
 	struct STRVEC *d_mask = ocp_qp->d_mask;
+	int **idxe = ocp_qp->idxe;
+	struct STRVEC *m = ocp_qp->m;
 	struct STRMAT *DCt = ocp_qp->DCt;
 	int **idxs_rev = ocp_qp->idxs_rev;
 	struct STRVEC *Z = ocp_qp->Z;
@@ -1469,7 +1619,12 @@ void COND_D(struct OCP_QP *ocp_qp, struct STRVEC *d2, struct STRVEC *d_mask2, st
 			{
 			VECCP(2*nb[0]+2*ng[0]+2*ns[0], ocp_qp->d_mask, 0, d_mask2, 0);
 			}
+		VECCP(2*nb[0]+2*ng[0]+2*ns[0], ocp_qp->m, 0, m2, 0);
 		VECCP(2*ns[0], ocp_qp->rqz, nu[0]+nx[0], rqz2, nu[0]+nx[0]); // XXX rqz2 offset
+		if(idxe2)
+			{
+			for(ii=0; ii<nbxe[0]+nbue[0]+nge[0]; ii++) idxe2[ii] = ocp_qp->idxe[0][ii];
+			}
 		return;
 		}
 
@@ -1477,6 +1632,7 @@ void COND_D(struct OCP_QP *ocp_qp, struct STRVEC *d2, struct STRVEC *d_mask2, st
 	struct STRMAT *Gamma = cond_ws->Gamma;
 	struct STRVEC *Gammab = cond_ws->Gammab;
 	struct STRVEC *tmp_nbgM = cond_ws->tmp_nbgM;
+	int *idxe_mask = cond_ws->idxe_mask;
 
 
 	REAL *ptr_d_lb;
@@ -1487,10 +1643,14 @@ void COND_D(struct OCP_QP *ocp_qp, struct STRVEC *d2, struct STRVEC *d_mask2, st
 	REAL *ptr_d_mask_ub = NULL;
 	REAL *ptr_d_mask_ls = NULL;
 	REAL *ptr_d_mask_us = NULL;
+	REAL *ptr_m_lb;
+	REAL *ptr_m_ub;
+	REAL *ptr_m_ls;
+	REAL *ptr_m_us;
 	
 	int nu_tmp, ng_tmp;
 
-	int nu0, nx0, nb0, ng0, ns0;
+	int nu0, nx0, nb0, ng0, ns0, nbue0, nbxe0, nge0;
 
 	// problem size
 
@@ -1517,6 +1677,14 @@ void COND_D(struct OCP_QP *ocp_qp, struct STRVEC *d2, struct STRVEC *d_mask2, st
 	int nb2 = nbb;
 	int nt2 = nb2 + ng2;
 
+	int nbe2 = nbue[0]+nbxe[0];
+	int nge2 = nge[0];
+	for(ii=1; ii<=N; ii++)
+		{
+		nbe2 += nbue[ii];
+		nge2 += nbxe[ii] + nge[ii];
+		}
+
 	REAL *d_lb3 = d2->pa+0;
 	REAL *d_ub3 = d2->pa+nb2+ng2;
 	REAL *d_lg3 = d2->pa+nb2;
@@ -1529,6 +1697,12 @@ void COND_D(struct OCP_QP *ocp_qp, struct STRVEC *d2, struct STRVEC *d_mask2, st
 	REAL *d_mask_ug3;
 	REAL *d_mask_ls3;
 	REAL *d_mask_us3;
+	REAL *m_lb3 = m2->pa+0;
+	REAL *m_ub3 = m2->pa+nb2+ng2;
+	REAL *m_lg3 = m2->pa+nb2;
+	REAL *m_ug3 = m2->pa+2*nb2+ng2;
+	REAL *m_ls3 = m2->pa+2*nb2+2*ng2;
+	REAL *m_us3 = m2->pa+2*nb2+2*ng2+ns2;
 	if(d_mask2)
 		{
 		d_mask_lb3 = d_mask2->pa+0;
@@ -1548,6 +1722,8 @@ void COND_D(struct OCP_QP *ocp_qp, struct STRVEC *d2, struct STRVEC *d_mask2, st
 	int ib = 0;
 	int ig = 0;
 	int is = 0; // XXX
+	int ibe = 0;
+	int ige = 0;
 
 	int idxb0, idxg0;
 
@@ -1566,21 +1742,37 @@ void COND_D(struct OCP_QP *ocp_qp, struct STRVEC *d2, struct STRVEC *d_mask2, st
 		nb0 = nb[N-ii];
 		ng0 = ng[N-ii];
 		ns0 = ns[N-ii];
+		nbue0 = nbue[N-ii];
+		nbxe0 = nbxe[N-ii];
+		nge0 = nge[N-ii];
 		if(ns0>0)
 			{
-			ptr_z = rqz[N-ii].pa+nu0+nx0;
+			//ptr_z = rqz[N-ii].pa+nu0+nx0;
 			}
 		nu_tmp += nu0;
 		ptr_d_lb = d[N-ii].pa+0;
 		ptr_d_ub = d[N-ii].pa+nb0+ng0;
-		ptr_d_ls = d[N-ii].pa+2*nb0+2*ng0;
-		ptr_d_us = d[N-ii].pa+2*nb0+2*ng0+ns0;
+		//ptr_d_ls = d[N-ii].pa+2*nb0+2*ng0;
+		//ptr_d_us = d[N-ii].pa+2*nb0+2*ng0+ns0;
 		if(d_mask2)
 			{
 			ptr_d_mask_lb = d_mask[N-ii].pa+0;
 			ptr_d_mask_ub = d_mask[N-ii].pa+nb0+ng0;
-			ptr_d_mask_ls = d_mask[N-ii].pa+2*nb0+2*ng0;
-			ptr_d_mask_us = d_mask[N-ii].pa+2*nb0+2*ng0+ns0;
+			//ptr_d_mask_ls = d_mask[N-ii].pa+2*nb0+2*ng0;
+			//ptr_d_mask_us = d_mask[N-ii].pa+2*nb0+2*ng0+ns0;
+			}
+		ptr_m_lb = m[N-ii].pa+0;
+		ptr_m_ub = m[N-ii].pa+nb0+ng0;
+		if(idxe2 && nb0>0)
+			{
+			// set idxe_mask
+			for(jj=0; jj<nb0+ng0; jj++)
+				idxe_mask[jj] = 0;
+			for(jj=0; jj<nbue0+nbxe0; jj++)
+				{
+				idx = idxe[N-ii][jj];
+				idxe_mask[idx] = 1;
+				}
 			}
 		for(jj=0; jj<nb0; jj++)
 			{
@@ -1594,19 +1786,26 @@ void COND_D(struct OCP_QP *ocp_qp, struct STRVEC *d2, struct STRVEC *d_mask2, st
 					d_mask_lb3[ib] = ptr_d_mask_lb[jj];
 					d_mask_ub3[ib] = ptr_d_mask_ub[jj];
 					}
-				idx = idxs_rev[N-ii][jj];
-				if(idx>=0)
+				m_lb3[ib] = ptr_m_lb[jj];
+				m_ub3[ib] = ptr_m_ub[jj];
+				//idx = idxs_rev[N-ii][jj];
+				//if(idx>=0)
+				//	{
+				//	ptr_z2[0+is]   = ptr_z[0+idx];
+				//	ptr_z2[ns2+is] = ptr_z[ns[N-ii]+idx];
+				//	d_ls3[0+is]    = ptr_d_ls[0+idx];
+				//	d_us3[0+is]    = ptr_d_us[0+idx];
+				//	if(d_mask2)
+				//		{
+				//		d_mask_ls3[0+is]    = ptr_d_mask_ls[0+idx];
+				//		d_mask_us3[0+is]    = ptr_d_mask_us[0+idx];
+				//		}
+				//	is++;
+				//	}
+				if(idxe2 && idxe_mask[jj]==1)
 					{
-					ptr_z2[0+is]   = ptr_z[0+idx];
-					ptr_z2[ns2+is] = ptr_z[ns[N-ii]+idx];
-					d_ls3[0+is]    = ptr_d_ls[0+idx];
-					d_us3[0+is]    = ptr_d_us[0+idx];
-					if(d_mask2)
-						{
-						d_mask_ls3[0+is]    = ptr_d_mask_ls[0+idx];
-						d_mask_us3[0+is]    = ptr_d_mask_us[0+idx];
-						}
-					is++;
+					idxe2[ibe] = ib;
+					ibe++;
 					}
 				ib++;
 				}
@@ -1622,19 +1821,26 @@ void COND_D(struct OCP_QP *ocp_qp, struct STRVEC *d2, struct STRVEC *d_mask2, st
 					d_mask_lg3[ig] = ptr_d_mask_lb[jj];
 					d_mask_ug3[ig] = ptr_d_mask_ub[jj];
 					}
-				idx = idxs_rev[N-ii][jj];
-				if(idx>=0)
+				m_lg3[ig] = ptr_m_lb[jj];
+				m_ug3[ig] = ptr_m_ub[jj];
+				//idx = idxs_rev[N-ii][jj];
+				//if(idx>=0)
+				//	{
+				//	ptr_z2[0+is]   = ptr_z[0+idx];
+				//	ptr_z2[ns2+is] = ptr_z[ns0+idx];
+				//	d_ls3[0+is]    = ptr_d_ls[0+idx];
+				//	d_us3[0+is]    = ptr_d_us[0+idx];
+				//	if(d_mask2)
+				//		{
+				//		d_mask_ls3[0+is]    = ptr_d_mask_ls[0+idx];
+				//		d_mask_us3[0+is]    = ptr_d_mask_us[0+idx];
+				//		}
+				//	is++;
+				//	}
+				if(idxe2 && idxe_mask[jj]==1)
 					{
-					ptr_z2[0+is]   = ptr_z[0+idx];
-					ptr_z2[ns2+is] = ptr_z[ns0+idx];
-					d_ls3[0+is]    = ptr_d_ls[0+idx];
-					d_us3[0+is]    = ptr_d_us[0+idx];
-					if(d_mask2)
-						{
-						d_mask_ls3[0+is]    = ptr_d_mask_ls[0+idx];
-						d_mask_us3[0+is]    = ptr_d_mask_us[0+idx];
-						}
-					is++;
+					idxe2[nbe2+ige] = nb2+ig;
+					ige++;
 					}
 				ig++;
 				}
@@ -1648,21 +1854,37 @@ void COND_D(struct OCP_QP *ocp_qp, struct STRVEC *d2, struct STRVEC *d_mask2, st
 	nb0 = nb[0];
 	ng0 = ng[0];
 	ns0 = ns[0];
+	nbue0 = nbue[0];
+	nbxe0 = nbxe[0];
+	nge0 = nge[0];
 	if(ns0>0)
 		{
-		ptr_z = rqz[0].pa+nu0+nx0;
+		//ptr_z = rqz[0].pa+nu0+nx0;
 		}
 	nu_tmp += nu0;
 	ptr_d_lb = d[0].pa+0;
 	ptr_d_ub = d[0].pa+nb0+ng0;
-	ptr_d_ls = d[0].pa+2*nb0+2*ng0;
-	ptr_d_us = d[0].pa+2*nb0+2*ng0+ns0;
+	//ptr_d_ls = d[0].pa+2*nb0+2*ng0;
+	//ptr_d_us = d[0].pa+2*nb0+2*ng0+ns0;
 	if(d_mask2)
 		{
 		ptr_d_mask_lb = d_mask[0].pa+0;
 		ptr_d_mask_ub = d_mask[0].pa+nb0+ng0;
-		ptr_d_mask_ls = d_mask[0].pa+2*nb0+2*ng0;
-		ptr_d_mask_us = d_mask[0].pa+2*nb0+2*ng0+ns0;
+		//ptr_d_mask_ls = d_mask[0].pa+2*nb0+2*ng0;
+		//ptr_d_mask_us = d_mask[0].pa+2*nb0+2*ng0+ns0;
+		}
+	ptr_m_lb = m[0].pa+0;
+	ptr_m_ub = m[0].pa+nb0+ng0;
+	if(idxe2 && nb0>0)
+		{
+		// set idxe_mask
+		for(jj=0; jj<nb0+ng0; jj++)
+			idxe_mask[jj] = 0;
+		for(jj=0; jj<nbue0+nbxe0; jj++)
+			{
+			idx = idxe[0][jj];
+			idxe_mask[idx] = 1;
+			}
 		}
 	for(jj=0; jj<nb0; jj++)
 		{
@@ -1674,19 +1896,26 @@ void COND_D(struct OCP_QP *ocp_qp, struct STRVEC *d2, struct STRVEC *d_mask2, st
 			d_mask_lb3[ib] = ptr_d_mask_lb[jj];
 			d_mask_ub3[ib] = ptr_d_mask_ub[jj];
 			}
-		idx = idxs_rev[0][jj];
-		if(idx>=0)
+		m_lb3[ib] = ptr_m_lb[jj];
+		m_ub3[ib] = ptr_m_ub[jj];
+		//idx = idxs_rev[0][jj];
+		//if(idx>=0)
+		//	{
+		//	ptr_z2[0+is]   = ptr_z[0+idx];
+		//	ptr_z2[ns2+is] = ptr_z[ns0+idx];
+		//	d_ls3[0+is]    = ptr_d_ls[0+idx];
+		//	d_us3[0+is]    = ptr_d_us[0+idx];
+		//	if(d_mask2)
+		//		{
+		//		d_mask_ls3[0+is] = ptr_d_mask_ls[0+idx];
+		//		d_mask_us3[0+is] = ptr_d_mask_us[0+idx];
+		//		}
+		//	is++;
+		//	}
+		if(idxe2 && idxe_mask[jj]==1)
 			{
-			ptr_z2[0+is]   = ptr_z[0+idx];
-			ptr_z2[ns2+is] = ptr_z[ns0+idx];
-			d_ls3[0+is]    = ptr_d_ls[0+idx];
-			d_us3[0+is]    = ptr_d_us[0+idx];
-			if(d_mask2)
-				{
-				d_mask_ls3[0+is] = ptr_d_mask_ls[0+idx];
-				d_mask_us3[0+is] = ptr_d_mask_us[0+idx];
-				}
-			is++;
+			idxe2[ibe] = ib;
+			ibe++;
 			}
 		ib++;
 		}
@@ -1708,34 +1937,54 @@ void COND_D(struct OCP_QP *ocp_qp, struct STRVEC *d2, struct STRVEC *d_mask2, st
 		nb0 = nb[N-ii];
 		ng0 = ng[N-ii];
 		ns0 = ns[N-ii];
+		nbue0 = nbue[N-ii];
+		nbxe0 = nbxe[N-ii];
+		nge0 = nge[N-ii];
 		if(ns0>0)
 			{
-			ptr_z = rqz[N-ii].pa+nu0+nx0;
+			//ptr_z = rqz[N-ii].pa+nu0+nx0;
 			}
-		ptr_d_ls = d[N-ii].pa+2*nb0+2*ng0;
-		ptr_d_us = d[N-ii].pa+2*nb0+2*ng0+ns0;
+		//ptr_d_ls = d[N-ii].pa+2*nb0+2*ng0;
+		//ptr_d_us = d[N-ii].pa+2*nb0+2*ng0+ns0;
 		if(d_mask2)
 			{
-			ptr_d_mask_ls = d_mask[N-ii].pa+2*nb0+2*ng0;
-			ptr_d_mask_us = d_mask[N-ii].pa+2*nb0+2*ng0+ns0;
+			//ptr_d_mask_ls = d_mask[N-ii].pa+2*nb0+2*ng0;
+			//ptr_d_mask_us = d_mask[N-ii].pa+2*nb0+2*ng0+ns0;
 			}
 		if(ng0>0)
 			{
+			if(idxe2)
+				{
+				// set idxe_mask
+				for(jj=0; jj<nb0+ng0; jj++)
+					idxe_mask[jj] = 0;
+				for(jj=0; jj<nge0; jj++)
+					{
+					idx = idxe[N-ii][nbue0+nbxe0+jj];
+					idxe_mask[idx] = 1;
+					}
+				}
+			//
 			for(ig=0; ig<ng0; ig++)
 				{
-				idx = idxs_rev[N-ii][nb0+ig];
-				if(idx>=0)
+				//idx = idxs_rev[N-ii][nb0+ig];
+				//if(idx>=0)
+				//	{
+				//	ptr_z2[0+is]   = ptr_z[0+idx];
+				//	ptr_z2[ns2+is] = ptr_z[ns0+idx];
+				//	d_ls3[0+is]    = ptr_d_ls[0+idx];
+				//	d_us3[0+is]    = ptr_d_us[0+idx];
+				//	if(d_mask2)
+				//		{
+				//		d_mask_ls3[0+is] = ptr_d_mask_ls[0+idx];
+				//		d_mask_us3[0+is] = ptr_d_mask_us[0+idx];
+				//		}
+				//	is++;
+				//	}
+				if(idxe2 && idxe_mask[nb0+ig]==1)
 					{
-					ptr_z2[0+is]   = ptr_z[0+idx];
-					ptr_z2[ns2+is] = ptr_z[ns0+idx];
-					d_ls3[0+is]    = ptr_d_ls[0+idx];
-					d_us3[0+is]    = ptr_d_us[0+idx];
-					if(d_mask2)
-						{
-						d_mask_ls3[0+is] = ptr_d_mask_ls[0+idx];
-						d_mask_us3[0+is] = ptr_d_mask_us[0+idx];
-						}
-					is++;
+					idxe2[nbe2+ige] = nb2+nbg+ng_tmp+ig;
+					ige++;
 					}
 				}
 
@@ -1748,6 +1997,8 @@ void COND_D(struct OCP_QP *ocp_qp, struct STRVEC *d2, struct STRVEC *d_mask2, st
 				VECCP(ng0, &d_mask[N-ii], nb0, d_mask2, nb2+nbg+ng_tmp);
 				VECCP(ng0, &d_mask[N-ii], 2*nb0+ng0, d_mask2, 2*nb2+ng2+nbg+ng_tmp);
 				}
+			VECCP(ng0, &m[N-ii], nb0, m2, nb2+nbg+ng_tmp);
+			VECCP(ng0, &m[N-ii], 2*nb0+ng0, m2, 2*nb2+ng2+nbg+ng_tmp);
 
 			GEMV_T(nx0, ng0, 1.0, &DCt[N-ii], nu0, 0, &Gammab[N-ii-1], 0, 0.0, tmp_nbgM, 0, tmp_nbgM, 0);
 
@@ -1774,36 +2025,55 @@ void COND_D(struct OCP_QP *ocp_qp, struct STRVEC *d2, struct STRVEC *d_mask2, st
 	nb0 = nb[0];
 	ng0 = ng[0];
 	ns0 = ns[0];
+	nbue0 = nbue[0];
+	nbxe0 = nbxe[0];
+	nge0 = nge[0];
 	if(ns0>0)
 		{
-		ptr_z = rqz[0].pa+nu0+nx0;
+		//ptr_z = rqz[0].pa+nu0+nx0;
 		}
-	ptr_d_ls = d[0].pa+2*nb0+2*ng0;
-	ptr_d_us = d[0].pa+2*nb0+2*ng0+ns0;
+	//ptr_d_ls = d[0].pa+2*nb0+2*ng0;
+	//ptr_d_us = d[0].pa+2*nb0+2*ng0+ns0;
 	if(d_mask2)
 		{
-		ptr_d_mask_ls = d_mask[0].pa+2*nb0+2*ng0;
-		ptr_d_mask_us = d_mask[0].pa+2*nb0+2*ng0+ns0;
+		//ptr_d_mask_ls = d_mask[0].pa+2*nb0+2*ng0;
+		//ptr_d_mask_us = d_mask[0].pa+2*nb0+2*ng0+ns0;
 		}
 	if(ng0>0)
 		{
+		if(idxe2)
+			{
+			// set idxe_mask
+			for(jj=0; jj<nb0+ng0; jj++)
+				idxe_mask[jj] = 0;
+			for(jj=0; jj<nge0; jj++)
+				{
+				idx = idxe[0][nbue0+nbxe0+jj];
+				idxe_mask[idx] = 1;
+				}
+			}
+		//
 		for(ig=0; ig<ng0; ig++)
 			{
-			idx = idxs_rev[0][nb0+ig];
-			if(idx>=0)
+			//idx = idxs_rev[0][nb0+ig];
+			//if(idx>=0)
+			//	{
+			//	ptr_z2[0+is]   = ptr_z[0+idx];
+			//	ptr_z2[ns2+is] = ptr_z[ns0+idx];
+			//	d_ls3[0+is]    = ptr_d_ls[0+idx];
+			//	d_us3[0+is]    = ptr_d_us[0+idx];
+			//	if(d_mask2)
+			//		{
+			//		d_mask_ls3[0+is] = ptr_d_mask_ls[0+idx];
+			//		d_mask_us3[0+is] = ptr_d_mask_us[0+idx];
+			//		}
+			//	is++;
+			//	}
+			if(idxe2 && idxe_mask[nb0+ig]==1)
 				{
-				ptr_z2[0+is]   = ptr_z[0+idx];
-				ptr_z2[ns2+is] = ptr_z[ns0+idx];
-				d_ls3[0+is]    = ptr_d_ls[0+idx];
-				d_us3[0+is]    = ptr_d_us[0+idx];
-				if(d_mask2)
-					{
-					d_mask_ls3[0+is] = ptr_d_mask_ls[0+idx];
-					d_mask_us3[0+is] = ptr_d_mask_us[0+idx];
-					}
-				is++;
+				idxe2[nbe2+ige] = nb2+nbg+ng_tmp+ig;
+				ige++;
 				}
-
 			}
 
 		VECCP(ng0, &d[0], nb0, d2, nb2+nbg+ng_tmp);
@@ -1813,9 +2083,50 @@ void COND_D(struct OCP_QP *ocp_qp, struct STRVEC *d2, struct STRVEC *d_mask2, st
 			VECCP(ng0, &d_mask[0], nb0, d_mask2, nb2+nbg+ng_tmp);
 			VECCP(ng0, &d_mask[0], 2*nb0+ng0, d_mask2, 2*nb2+ng2+nbg+ng_tmp);
 			}
+		VECCP(ng0, &m[0], nb0, m2, nb2+nbg+ng_tmp);
+		VECCP(ng0, &m[0], 2*nb0+ng0, m2, 2*nb2+ng2+nbg+ng_tmp);
 
 //		ng_tmp += ng[N-ii];
 
+		}
+
+	// soft constraints
+	is = 0;
+	for(ii=0; ii<=N; ii++)
+		{
+		nx0 = nx[N-ii];
+		nu0 = nu[N-ii];
+		nb0 = nb[N-ii];
+		ng0 = ng[N-ii];
+		ns0 = ns[N-ii];
+		//ptr_Z = Z[N-ii].pa;
+		ptr_z = rqz[N-ii].pa+nu0+nx0;
+		ptr_d_ls = d[N-ii].pa+2*nb0+2*ng0;
+		ptr_d_us = d[N-ii].pa+2*nb0+2*ng0+ns0;
+		if(d_mask2)
+			{
+			ptr_d_mask_ls = d_mask[N-ii].pa+2*nb0+2*ng0;
+			ptr_d_mask_us = d_mask[N-ii].pa+2*nb0+2*ng0+ns0;
+			}
+		ptr_m_ls = m[N-ii].pa+2*nb0+2*ng0;
+		ptr_m_us = m[N-ii].pa+2*nb0+2*ng0+ns0;
+		for(jj=0; jj<ns0; jj++)
+			{
+			//ptr_Z2[0+is+jj]   = ptr_Z[0+jj];
+			//ptr_Z2[ns2+is+jj] = ptr_Z[ns0+jj];
+			ptr_z2[0+is+jj]   = ptr_z[0+jj];
+			ptr_z2[ns2+is+jj] = ptr_z[ns0+jj];
+			d_ls3[0+is+jj]    = ptr_d_ls[0+jj];
+			d_us3[0+is+jj]    = ptr_d_us[0+jj];
+			if(d_mask2)
+				{
+				d_mask_ls3[0+is+jj]    = ptr_d_mask_ls[0+jj];
+				d_mask_us3[0+is+jj]    = ptr_d_mask_us[0+jj];
+				}
+			m_ls3[0+is+jj]    = ptr_m_ls[0+jj];
+			m_us3[0+is+jj]    = ptr_m_us[0+jj];
+			}
+		is += ns0;
 		}
 
 	return;
@@ -2913,6 +3224,10 @@ void UPDATE_COND_DCTD(int *idxc, struct OCP_QP *ocp_qp, int *idxb2, struct STRMA
 					d_us3[0+is]    = ptr_d_us[0+idx];
 					is++;
 					}
+				else
+					{
+					idxs_rev2[ib] = -1;
+					}
 				ib++;
 				}
 			else // state: general constraint
@@ -2934,6 +3249,10 @@ void UPDATE_COND_DCTD(int *idxc, struct OCP_QP *ocp_qp, int *idxb2, struct STRMA
 					d_ls3[0+is]    = ptr_d_ls[0+idx];
 					d_us3[0+is]    = ptr_d_us[0+idx];
 					is++;
+					}
+				else
+					{
+					idxs_rev2[nb2+ig] = -1;
 					}
 				ig++;
 				}
@@ -2974,6 +3293,10 @@ void UPDATE_COND_DCTD(int *idxc, struct OCP_QP *ocp_qp, int *idxb2, struct STRMA
 			d_ls3[0+is]    = ptr_d_ls[0+idx];
 			d_us3[0+is]    = ptr_d_us[0+idx];
 			is++;
+			}
+		else
+			{
+			idxs_rev2[ib] = -1;
 			}
 		ib++;
 		}
@@ -3018,6 +3341,10 @@ void UPDATE_COND_DCTD(int *idxc, struct OCP_QP *ocp_qp, int *idxb2, struct STRMA
 					d_ls3[0+is]    = ptr_d_ls[0+idx];
 					d_us3[0+is]    = ptr_d_us[0+idx];
 					is++;
+					}
+				else
+					{
+					idxs_rev2[nb2+nbg+ng_tmp+ig] = -1;
 					}
 				}
 
@@ -3078,6 +3405,10 @@ void UPDATE_COND_DCTD(int *idxc, struct OCP_QP *ocp_qp, int *idxb2, struct STRMA
 				d_ls3[0+is]    = ptr_d_ls[0+idx];
 				d_us3[0+is]    = ptr_d_us[0+idx];
 				is++;
+				}
+			else
+				{
+				idxs_rev2[nb2+nbg+ng_tmp+ig] = -1;
 				}
 			}
 

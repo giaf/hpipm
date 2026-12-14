@@ -74,10 +74,12 @@ struct s_dense_qp_ipm_arg
 	float tau_min; // min value of barrier parameter
 	float lam0_min; // min value in lam vector at hot start initialization
 	float t0_min; // min value in t vector at hot start initialization
+	float m_safe; // in [0,1], for m>0 it trades off aggressive step sizes with robustness for any starting point
 	int iter_max; // exit cond in iter number
 	int stat_max; // iterations saved in stat
 	int pred_corr; // Mehrotra's predictor-corrector IPM algirthm
 	int cond_pred_corr; // conditional Mehrotra's predictor-corrector
+	int mehr_prob; // use Mehrotra probing: 0 no, 1 at iter with reg hessian, 2 always
 	int scale; // scale hessian
 	int itref_pred_max; // max number of iterative refinement steps for predictor step
 	int itref_corr_max; // max number of iterative refinement steps for corrector step
@@ -141,13 +143,19 @@ struct s_dense_qp_ipm_ws
 	struct blasfeo_svec *b_bkp; // pointer to backup b
 	struct blasfeo_smat *Ab_LU;
 	float *stat; // convergence statistics
+	float *eig_V;
+	float *eig_d;
+	float *eig_e;
 	int *ipiv_v;
 	int *ipiv_e;
 	int *ipiv_e1;
+	int *d_mask_idxe; // encoding original d_mask indexed by idxe: 00 no bound, 01 lower, 10 upper, 11 both
 	void *lq_work0;
 	void *lq_work1;
 	void *lq_work_null;
 	void *orglq_work_null;
+	float preg_last;
+	float dreg_last;
 	int iter; // iteration number
 	int stat_max; // iterations saved in stat
 	int stat_m; // numer of recorded stat per ipm iter
@@ -156,9 +164,12 @@ struct s_dense_qp_ipm_ws
 	int use_A_fact;
 	int status;
 	int lq_fact; // cache from arg
+	int last_lq_fact; // actual lq fact at last iter
 	int mask_constr; // use constr mask
 	int ne_li; // number of linearly independent equality constraints
 	int ne_bkp; // ne backup
+	int npd_reg_hess; // at last iter, hessian has been regularized to get positive (semi) definite
+	int npd_hess; // can be used to signal that hessian has been found to be not positive definite
 	hpipm_size_t memsize; // memory size (in bytes) of workspace
 	};
 
@@ -197,7 +208,13 @@ void s_dense_qp_ipm_arg_set_warm_start(int *warm_start, struct s_dense_qp_ipm_ar
 //
 void s_dense_qp_ipm_arg_set_pred_corr(int *pred_corr, struct s_dense_qp_ipm_arg *arg);
 //
+void s_dense_qp_ipm_arg_set_itref_corr_max(int *itref_corr_max, struct s_dense_qp_ipm_arg *arg);
+//
+void s_dense_qp_ipm_arg_set_lq_fact(int *lq_fact, struct s_dense_qp_ipm_arg *arg);
+//
 void s_dense_qp_ipm_arg_set_cond_pred_corr(int *cond_pred_corr, struct s_dense_qp_ipm_arg *arg);
+//
+void s_dense_qp_ipm_arg_set_mehr_prob(int *mehr_prob, struct s_dense_qp_ipm_arg *arg);
 //
 void s_dense_qp_ipm_arg_set_comp_res_pred(int *comp_res_pred, struct s_dense_qp_ipm_arg *arg);
 //
@@ -220,6 +237,8 @@ void s_dense_qp_ipm_arg_set_remove_lin_dep_eq(int *value, struct s_dense_qp_ipm_
 void s_dense_qp_ipm_arg_set_compute_obj(int *value, struct s_dense_qp_ipm_arg *arg);
 //
 void s_dense_qp_ipm_arg_set_split_step(int *value, struct s_dense_qp_ipm_arg *arg);
+//
+void s_dense_qp_ipm_arg_set_m_safe(float *value, struct s_dense_qp_ipm_arg *arg);
 //
 void s_dense_qp_ipm_arg_set_t_lam_min(int *value, struct s_dense_qp_ipm_arg *arg);
 //

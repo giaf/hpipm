@@ -64,10 +64,12 @@ struct d_core_qp_ipm_workspace
 	double *res_m_bkp; // m-residuals
 	double *Gamma; // Hessian update
 	double *gamma; // gradient update
+	double *m; //
+	//double *d_mask; //
 	double alpha; // step length
 	double alpha_prim; // step length
 	double alpha_dual; // step length
-	double sigma; // centering XXX
+	double sigma; // centering
 	double mu; // duality measuere
 	double mu_aff; // affine duality measuere
 	double nc_inv; // 1.0/nc, where nc is the total number of inequality constraints
@@ -77,12 +79,14 @@ struct d_core_qp_ipm_workspace
 	double t_min_inv; // inverse of min value in t vector
 	double tau_min; // min value of barrier parameter
 	double tau_iter; // target value of barrier parameter at last iteration
+	double m_safe; // in [0,1], for m>0 it trades off aggressive step sizes with robustness for any starting point
 	int nv; // number of primal variables
 	int ne; // number of equality constraints
 	int nc; // (twice the) number of (two-sided) inequality constraints
 	int nc_mask; // total number of ineq constr after masking
 	int split_step; // use different step for primal and dual variables
 	int t_lam_min; // clip t and lam also in solution, or only in Gamma computation
+	int m_zero; // m is all zero
 	hpipm_size_t memsize; // memory size (in bytes) of workspace
 	};
 

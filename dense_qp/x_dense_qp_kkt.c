@@ -35,6 +35,281 @@
 
 
 
+static REAL hypot2(REAL x, REAL y)
+{
+    return sqrt(x*x + y*y);
+}
+
+
+
+/* Symmetric Householder reduction to tridiagonal form. */
+static void tred2(int dim, REAL *V, REAL *d, REAL *e)
+{
+    /* This is derived from the Algol procedures tred2 by
+    Bowdler, Martin, Reinsch, and Wilkinson, Handbook for
+    Auto. Comp., Vol.ii-Linear Algebra, and the corresponding
+    Fortran subroutine in EISPACK. */
+
+    int i, j, k;
+    REAL f, g, h, hh, scale;
+    for (j = 0; j < dim; j++)
+    {
+        d[j] = V[(dim - 1) * dim + j];
+    }
+
+    /* Householder reduction to tridiagonal form. */
+
+    for (i = dim - 1; i > 0; i--)
+    {
+        /* Scale to avoid under/overflow. */
+
+        scale = 0.0;
+        h = 0.0;
+        for (k = 0; k < i; k++)
+        {
+            scale = scale + fabs(d[k]);
+        }
+        if (scale == 0.0)
+        {
+            e[i] = d[i - 1];
+            for (j = 0; j < i; j++)
+            {
+                d[j] = V[(i - 1) * dim + j];
+                V[i * dim + j] = 0.0;
+                V[j * dim + i] = 0.0;
+            }
+        }
+        else
+        {
+            /* Generate Householder vector. */
+
+            for (k = 0; k < i; k++)
+            {
+                d[k] /= scale;
+                h += d[k] * d[k];
+            }
+            f = d[i - 1];
+            g = sqrt(h);
+            if (f > 0)
+            {
+                g = -g;
+            }
+            e[i] = scale * g;
+            h = h - f * g;
+            d[i - 1] = f - g;
+            for (j = 0; j < i; j++)
+            {
+                e[j] = 0.0;
+            }
+
+            /* Apply similarity transformation to remaining columns. */
+
+            for (j = 0; j < i; j++)
+            {
+                f = d[j];
+                V[j * dim + i] = f;
+                g = e[j] + V[j * dim + j] * f;
+                for (k = j + 1; k <= i - 1; k++)
+                {
+                    g += V[k * dim + j] * d[k];
+                    e[k] += V[k * dim + j] * f;
+                }
+                e[j] = g;
+            }
+            f = 0.0;
+            for (j = 0; j < i; j++)
+            {
+                e[j] /= h;
+                f += e[j] * d[j];
+            }
+            hh = f / (h + h);
+            for (j = 0; j < i; j++)
+            {
+                e[j] -= hh * d[j];
+            }
+            for (j = 0; j < i; j++)
+            {
+                f = d[j];
+                g = e[j];
+                for (k = j; k <= i - 1; k++)
+                {
+                    V[k * dim + j] -= (f * e[k] + g * d[k]);
+                }
+                d[j] = V[(i - 1) * dim + j];
+                V[i * dim + j] = 0.0;
+            }
+        }
+        d[i] = h;
+    }
+
+    /* Accumulate transformations. */
+
+    for (i = 0; i < dim - 1; i++)
+    {
+        V[(dim - 1) * dim + i] = V[i * dim + i];
+        V[i * dim + i] = 1.0;
+        h = d[i + 1];
+        if (h != 0.0)
+        {
+            for (k = 0; k <= i; k++)
+            {
+                d[k] = V[k * dim + i + 1] / h;
+            }
+            for (j = 0; j <= i; j++)
+            {
+                g = 0.0;
+                for (k = 0; k <= i; k++)
+                {
+                    g += V[k * dim + i + 1] * V[k * dim + j];
+                }
+                for (k = 0; k <= i; k++)
+                {
+                    V[k * dim + j] -= g * d[k];
+                }
+            }
+        }
+        for (k = 0; k <= i; k++)
+        {
+            V[k * dim + i + 1] = 0.0;
+        }
+    }
+    for (j = 0; j < dim; j++)
+    {
+        d[j] = V[(dim - 1) * dim + j];
+        V[(dim - 1) * dim + j] = 0.0;
+    }
+    if (dim > 0)
+    {
+        V[(dim - 1) * dim + dim - 1] = 1.0;
+        e[0] = 0.0;
+    }
+}
+
+
+
+/* Symmetric tridiagonal QL algorithm. */
+static void tql2(int dim, REAL *V, REAL *d, REAL *e)
+{
+    /*  This is derived from the Algol procedures tql2, by
+    Bowdler, Martin, Reinsch, and Wilkinson, Handbook for
+    Auto. Comp., Vol.ii-Linear Algebra, and the corresponding
+    Fortran subroutine in EISPACK. */
+    // http://www.netlib.org/eispack/tql2.f
+
+    int i, m, l, k;
+    REAL g, p, r, dl1, h, f, tst1, eps;
+    REAL c, c2, c3, el1, s, s2;
+
+    for (i = 1; i < dim; i++)
+    {
+        e[i - 1] = e[i];
+    }
+    e[dim - 1] = 0.0;
+
+    f = 0.0;
+    tst1 = 0.0;
+    eps = pow(2.0, -52.0);
+    for (l = 0; l < dim; l++)
+    {
+        /* Find small subdiagonal element */
+
+        tst1 = fmax(tst1, fabs(d[l]) + fabs(e[l]));
+        m = l;
+        while (m < dim-1)
+        {
+            if (fabs(e[m]) <= eps * tst1)
+            {
+                break;
+            }
+            m++;
+        }
+
+        /* If m == l, d[l] is an eigenvalue,
+        otherwise, iterate. */
+
+        if (m > l)
+        {
+            int iter = 0;
+            do
+            {
+                iter = iter + 1;
+                /* Compute implicit shift */
+
+                g = d[l];
+                p = (d[l + 1] - g) / (2.0 * e[l]);
+                r = hypot2(p, 1.0);
+                if (p < 0)
+                {
+                    r = -r;
+                }
+                d[l] = e[l] / (p + r);
+                d[l + 1] = e[l] * (p + r);
+                dl1 = d[l + 1];
+                h = g - d[l];
+                for (i = l + 2; i < dim; i++)
+                {
+                    d[i] -= h;
+                }
+                f = f + h;
+
+                /* Implicit QL transformation. */
+
+                p = d[m];
+                c = 1.0;
+                c2 = c;
+                c3 = c;
+                el1 = e[l + 1];
+                s = 0.0;
+                s2 = 0.0;
+                for (i = m - 1; i >= l; i--)
+                {
+                    c3 = c2;
+                    c2 = c;
+                    s2 = s;
+                    g = c * e[i];
+                    h = c * p;
+                    r = hypot2(p, e[i]);
+                    e[i + 1] = s * r;
+                    s = e[i] / r;
+                    c = p / r;
+                    p = c * d[i] - s * g;
+                    d[i + 1] = h + s * (c * g + s * d[i]);
+
+                    /* Accumulate transformation. */
+
+                    for (k = 0; k < dim; k++)
+                    {
+                        h = V[k * dim + i + 1];
+                        V[k * dim + i + 1] = s * V[k * dim + i] + c * h;
+                        V[k * dim + i] = c * V[k * dim + i] - s * h;
+                    }
+                }
+                p = -s * s2 * c3 * el1 * e[l] / dl1;
+                e[l] = s * p;
+                d[l] = c * p;
+
+                /* Check for convergence. */
+
+            } while (fabs(e[l]) > eps * tst1 && iter < 20); /* (Check iteration count here.) */
+        }
+        d[l] = d[l] + f;
+        e[l] = 0.0;
+    }
+}
+
+
+
+static void acados_eigen_decomposition(int dim, REAL *V, REAL *d, REAL *e)
+{
+    int i, j;
+
+    tred2(dim, V, d, e);
+    tql2(dim, V, d, e);
+
+    return;
+}
+
+
 // range-space (Schur complement) method
 void DENSE_QP_FACT_SOLVE_KKT_UNCONSTR(struct DENSE_QP *qp, struct DENSE_QP_SOL *qp_sol, struct DENSE_QP_IPM_ARG *arg, struct DENSE_QP_IPM_WS *ws)
 	{
@@ -75,6 +350,9 @@ void DENSE_QP_FACT_SOLVE_KKT_UNCONSTR(struct DENSE_QP *qp, struct DENSE_QP_SOL *
 
 	if(ne>0)
 		{
+
+		// TODO inertia correction
+
 		if(arg->kkt_fact_alg==0) // null space method
 			{
 			// TODO check to cache LQ across IPM iterations !!!!!
@@ -650,6 +928,8 @@ void DENSE_QP_FACT_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_IPM_ARG *arg, s
 	if(ne>0)
 		{
 
+		// TODO inertia correction
+
 		if(arg->kkt_fact_alg==0) // null space method
 			{
 
@@ -687,7 +967,7 @@ void DENSE_QP_FACT_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_IPM_ARG *arg, s
 				}
 			if(ng>0)
 				{
-				GEMM_R_DIAG(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, Ctx, 0, 0, Ctx, 0, 0);
+				GEMM_ND(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, Ctx, 0, 0, Ctx, 0, 0);
 				SYRK_LN(nv, ng, 1.0, Ctx, 0, 0, Ct, 0, 0, 1.0, Lv, 0, 0, Lv, 0, 0);
 				}
 
@@ -722,7 +1002,7 @@ void DENSE_QP_FACT_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_IPM_ARG *arg, s
 					}
 				if(ng>0)
 					{
-					GEMM_R_DIAG(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, Ctx, 0, 0, Ctx, 0, 0);
+					GEMM_ND(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, Ctx, 0, 0, Ctx, 0, 0);
 					SYRK_LN(nv, ng, 1.0, Ctx, 0, 0, Ct, 0, 0, 1.0, Lv, 0, 0, Lv, 0, 0);
 					}
 
@@ -737,12 +1017,12 @@ void DENSE_QP_FACT_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_IPM_ARG *arg, s
 					}
 
 				GEMM_L_DIAG(nv, nv, 1.0, sv, 0, Lv, 0, 0, 0.0, Lv, 0, 0, Lv, 0, 0);
-				GEMM_R_DIAG(nv, nv, 1.0, Lv, 0, 0, sv, 0, 0.0, Lv, 0, 0, Lv, 0, 0);
+				GEMM_ND(nv, nv, 1.0, Lv, 0, 0, sv, 0, 0.0, Lv, 0, 0, Lv, 0, 0);
 				DIARE(nv, arg->reg_prim, Lv, 0, 0);
 				POTRF_L(nv, Lv, 0, 0, Lv, 0, 0);
 
 				GECP(ne, nv, A, 0, 0, AL, 0, 0);
-				GEMM_R_DIAG(ne, nv, 1.0, AL, 0, 0, sv, 0, 0.0, AL, 0, 0, AL, 0, 0);
+				GEMM_ND(ne, nv, 1.0, AL, 0, 0, sv, 0, 0.0, AL, 0, 0, AL, 0, 0);
 				TRSM_RLTN(ne, nv, 1.0, Lv, 0, 0, AL, 0, 0, AL, 0, 0);
 
 				GESE(ne, ne, 0.0, Le, 0, 0);
@@ -759,7 +1039,7 @@ void DENSE_QP_FACT_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_IPM_ARG *arg, s
 					}
 
 				GEMM_L_DIAG(ne, ne, 1.0, se, 0, Le, 0, 0, 0.0, Le, 0, 0, Le, 0, 0);
-				GEMM_R_DIAG(ne, ne, 1.0, Le, 0, 0, se, 0, 0.0, Le, 0, 0, Le, 0, 0);
+				GEMM_ND(ne, ne, 1.0, Le, 0, 0, se, 0, 0.0, Le, 0, 0, Le, 0, 0);
 				DIARE(ne, arg->reg_dual, Le, 0, 0);
 				POTRF_L(ne, Le, 0, 0, Le, 0, 0);
 
@@ -785,7 +1065,7 @@ void DENSE_QP_FACT_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_IPM_ARG *arg, s
 					}
 				if(ng>0)
 					{
-					GEMM_R_DIAG(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, Ctx, 0, 0, Ctx, 0, 0);
+					GEMM_ND(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, Ctx, 0, 0, Ctx, 0, 0);
 					SYRK_POTRF_LN(nv, ng, Ctx, 0, 0, Ct, 0, 0, Lv, 0, 0, Lv, 0, 0);
 					}
 				else
@@ -826,7 +1106,7 @@ void DENSE_QP_FACT_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_IPM_ARG *arg, s
 				}
 			if(ng>0)
 				{
-				GEMM_R_DIAG(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, Ctx, 0, 0, Ctx, 0, 0);
+				GEMM_ND(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, Ctx, 0, 0, Ctx, 0, 0);
 				SYRK_LN(nv, ng, 1.0, Ctx, 0, 0, Ct, 0, 0, 1.0, Lv, 0, 0, Lv, 0, 0);
 				}
 
@@ -841,7 +1121,7 @@ void DENSE_QP_FACT_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_IPM_ARG *arg, s
 				}
 
 			GEMM_L_DIAG(nv, nv, 1.0, sv, 0, Lv, 0, 0, 0.0, Lv, 0, 0, Lv, 0, 0);
-			GEMM_R_DIAG(nv, nv, 1.0, Lv, 0, 0, sv, 0, 0.0, Lv, 0, 0, Lv, 0, 0);
+			GEMM_ND(nv, nv, 1.0, Lv, 0, 0, sv, 0, 0.0, Lv, 0, 0, Lv, 0, 0);
 			DIARE(nv, arg->reg_prim, Lv, 0, 0);
 			POTRF_L_MN(nv, nv, Lv, 0, 0, Lv, 0, 0);
 
@@ -866,7 +1146,7 @@ void DENSE_QP_FACT_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_IPM_ARG *arg, s
 				}
 			if(ng>0)
 				{
-				GEMM_R_DIAG(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, Ctx, 0, 0, Ctx, 0, 0);
+				GEMM_ND(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, Ctx, 0, 0, Ctx, 0, 0);
 				SYRK_POTRF_LN(nv, ng, Ctx, 0, 0, Ct, 0, 0, Lv, 0, 0, Lv, 0, 0);
 				}
 			else
@@ -935,10 +1215,108 @@ void DENSE_QP_FACT_SOLVE_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_SOL *qp_s
 
 	struct CORE_QP_IPM_WORKSPACE *cws = ws->core_workspace;
 
+	ws->npd_reg_hess = 0;
+
 	if(nb+ng+ns>0)
 		{
 		COMPUTE_GAMMA_GAMMA_QP(qp->d->pa, qp->m->pa, cws);
 		}
+
+	REAL preg = arg->reg_prim;
+	int preg_init = 0;
+	int preg_first = 0;
+	//printf("\npreg default %e\n", preg);
+
+	REAL dreg = arg->reg_dual;
+	int dreg_init = 0;
+	int dreg_first = 0;
+	//printf("\ndreg default %e\n", dreg);
+
+	goto main_loop;
+
+compute_preg:
+
+	if(preg_init==0)
+		{
+		preg = ws->preg_last;
+		preg_init = 1;
+		preg_first = 1;
+		//printf("\nreg init %e\n", preg);
+		}
+
+	if(preg_first)
+		{
+		if(ws->preg_last==arg->reg_prim) // no regularizations yet in previous iterations
+			{
+			preg += 1e-4;
+			}
+		else
+			{
+			preg /= 3.0;
+			}
+		}
+	else
+		{
+		if(ws->preg_last==arg->reg_prim) // no regularizations yet in previous iterations
+			{
+			preg *= 100.0;
+			}
+		else
+			{
+			preg *= 8.0;
+			}
+		}
+
+	if(preg>1e30)
+		{
+		ws->status = FAILED_REG;
+		return;
+		}
+
+	preg_first = 0;
+
+	//printf("\nreg updated %e\n", preg);
+
+	goto main_loop;
+
+compute_dreg:
+
+	if(dreg_init==0)
+		{
+		dreg = ws->dreg_last;
+		dreg_init = 1;
+		dreg_first = 1;
+		//printf("\nreg init %e\n", dreg);
+		}
+
+	if(dreg_first)
+		{
+		if(ws->dreg_last==arg->reg_prim) // no regularizations yet in previous iterations
+			{
+			dreg += 1e-4;
+			}
+		else
+			{
+			dreg /= 3.0;
+			}
+		}
+	else
+		{
+		if(ws->dreg_last==arg->reg_prim) // no regularizations yet in previous iterations
+			{
+			dreg *= 100.0;
+			}
+		else
+			{
+			dreg *= 8.0;
+			}
+		}
+
+	dreg_first = 0;
+
+	//printf("\nreg updated %e\n", dreg);
+
+main_loop:
 
 	if(ne>0)
 		{
@@ -1009,7 +1387,7 @@ printf("\nA_LQ * A_Q - A max err %e\n", max_err);
 			if(ng>0)
 				{
 				GEMV_N(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+1, nb, 1.0, lv, 0, lv, 0);
-				GEMM_R_DIAG(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, Ctx, 0, 0, Ctx, 0, 0);
+				GEMM_ND(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, Ctx, 0, 0, Ctx, 0, 0);
 				SYRK_LN(nv, ng, 1.0, Ctx, 0, 0, Ct, 0, 0, 1.0, Lv, 0, 0, Lv, 0, 0);
 				}
 
@@ -1017,8 +1395,25 @@ printf("\nA_LQ * A_Q - A max err %e\n", max_err);
 
 			GEMM_NT(nv-ne, nv, nv, 1.0, Zt, 0, 0, Lv, 0, 0, 0.0, ZtH, 0, 0, ZtH, 0, 0);
 			SYRK_LN(nv-ne, nv, 1.0, ZtH, 0, 0, Zt, 0, 0, 0.0, ZtHZ, 0, 0, ZtHZ, 0, 0);
-			DIARE(nv-ne, arg->reg_prim, ZtHZ, 0, 0); // XXX leave in ???
+			DIARE(nv-ne, preg, ZtHZ, 0, 0); // XXX leave in ???
 			POTRF_L(nv-ne, ZtHZ, 0, 0, ZtHZ, 0, 0);
+
+			int singular = 0;
+			for(ii=0; ii<nv-ne; ii++)
+				{
+				if(ZtHZ->dA[ii]==0.0)
+					{
+					singular = 1;
+					break;
+					}
+				}
+			//printf("singular %d\n", singular);
+			if(singular)
+				{
+				//d_print_mat(1, nv-ne, ZtHZ->dA, 1);
+				ws->npd_reg_hess += 1;
+				goto compute_preg;
+				}
 
 			TRSV_LNN(ne, A_LQ, 0, 0, res_b, 0, xy, 0);
 //printf("\nxy\n");
@@ -1065,7 +1460,7 @@ printf("\nA_LQ * A_Q - A max err %e\n", max_err);
 				if(ng>0)
 					{
 					GEMV_N(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+1, nb, 1.0, lv, 0, lv, 0);
-					GEMM_R_DIAG(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, Ctx, 0, 0, Ctx, 0, 0);
+					GEMM_ND(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, Ctx, 0, 0, Ctx, 0, 0);
 					SYRK_LN(nv, ng, 1.0, Ctx, 0, 0, Ct, 0, 0, 1.0, Lv, 0, 0, Lv, 0, 0);
 					}
 
@@ -1080,15 +1475,32 @@ printf("\nA_LQ * A_Q - A max err %e\n", max_err);
 					}
 
 				GEMM_L_DIAG(nv, nv, 1.0, sv, 0, Lv, 0, 0, 0.0, Lv, 0, 0, Lv, 0, 0);
-				GEMM_R_DIAG(nv, nv, 1.0, Lv, 0, 0, sv, 0, 0.0, Lv, 0, 0, Lv, 0, 0);
-				DIARE(nv, arg->reg_prim, Lv, 0, 0);
+				GEMM_ND(nv, nv, 1.0, Lv, 0, 0, sv, 0, 0.0, Lv, 0, 0, Lv, 0, 0);
+				DIARE(nv, preg, Lv, 0, 0);
 				POTRF_L(nv, Lv, 0, 0, Lv, 0, 0);
+
+				int singular = 0;
+				for(ii=0; ii<nv; ii++)
+					{
+					if(Lv->dA[ii]==0.0)
+						{
+						singular = 1;
+						break;
+						}
+					}
+				//printf("singular %d\n", singular);
+				if(singular)
+					{
+					//d_print_mat(1, nv, Lv->dA, 1);
+					ws->npd_reg_hess += 1;
+					goto compute_preg;
+					}
 
 				GEMV_DIAG(nv, 1.0, sv, 0, lv, 0, 0.0, lv, 0, lv, 0);
 				VECCP(nv, lv, 0, dv, 0);
 
 				GECP(ne, nv, A, 0, 0, AL, 0, 0);
-				GEMM_R_DIAG(ne, nv, 1.0, AL, 0, 0, sv, 0, 0.0, AL, 0, 0, AL, 0, 0);
+				GEMM_ND(ne, nv, 1.0, AL, 0, 0, sv, 0, 0.0, AL, 0, 0, AL, 0, 0);
 				TRSM_RLTN(ne, nv, 1.0, Lv, 0, 0, AL, 0, 0, AL, 0, 0);
 
 				TRSV_LNN(nv, Lv, 0, 0, lv, 0, lv, 0);
@@ -1107,9 +1519,26 @@ printf("\nA_LQ * A_Q - A max err %e\n", max_err);
 					}
 
 				GEMM_L_DIAG(ne, ne, 1.0, se, 0, Le, 0, 0, 0.0, Le, 0, 0, Le, 0, 0);
-				GEMM_R_DIAG(ne, ne, 1.0, Le, 0, 0, se, 0, 0.0, Le, 0, 0, Le, 0, 0);
-				DIARE(ne, arg->reg_dual, Le, 0, 0);
+				GEMM_ND(ne, ne, 1.0, Le, 0, 0, se, 0, 0.0, Le, 0, 0, Le, 0, 0);
+				DIARE(ne, dreg, Le, 0, 0);
 				POTRF_L(ne, Le, 0, 0, Le, 0, 0);
+
+				singular = 0;
+				for(ii=0; ii<ne; ii++)
+					{
+					if(Le->dA[ii]==0.0)
+						{
+						singular = 1;
+						break;
+						}
+					}
+				//printf("singular %d\n", singular);
+				if(singular)
+					{
+					//d_print_mat(1, ne, Le->dA, 1);
+					ws->npd_reg_hess += 1;
+					goto compute_dreg;
+					}
 
 				GEMV_N(ne, nv, 1.0, AL, 0, 0, lv, 0, 1.0, res_b, 0, dpi, 0);
 
@@ -1152,18 +1581,30 @@ printf("\nA_LQ * A_Q - A max err %e\n", max_err);
 				if(ng>0)
 					{
 					GEMV_N(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+1, nb, 1.0, lv, 0, lv, 0);
-					GEMM_R_DIAG(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, Ctx, 0, 0, Ctx, 0, 0);
+					GEMM_ND(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, Ctx, 0, 0, Ctx, 0, 0);
 					SYRK_POTRF_LN(nv, ng, Ctx, 0, 0, Ct, 0, 0, Lv, 0, 0, Lv, 0, 0);
 					}
 				else
 					{
 					POTRF_L(nv, Lv, 0, 0, Lv, 0, 0);
 					}
-	//int pd = 1;
-	//for(ii=0; ii<nv; ii++)
-	//	if(Lv->dA[ii]==0.0)
-	//		pd = 0;
-	//printf(" chol pd %d\n", pd);
+
+				int singular = 0;
+				for(ii=0; ii<nv; ii++)
+					{
+					if(Lv->dA[ii]==0.0)
+						{
+						singular = 1;
+						break;
+						}
+					}
+				//printf("singular %d\n", singular);
+				if(singular)
+					{
+					//d_print_mat(1, nv, Lv->dA, 1);
+					ws->npd_reg_hess += 1;
+					goto compute_preg;
+					}
 
 				VECCP(nv, lv, 0, dv, 0);
 
@@ -1174,8 +1615,25 @@ printf("\nA_LQ * A_Q - A max err %e\n", max_err);
 				GEMV_N(ne, nv, 1.0, AL, 0, 0, lv, 0, 1.0, res_b, 0, dpi, 0);
 
 				GESE(ne, ne, 0.0, Le, 0, 0);
-				DIARE(ne, arg->reg_dual, Le, 0, 0);
+				DIARE(ne, dreg, Le, 0, 0);
 				SYRK_POTRF_LN(ne, nv, AL, 0, 0, AL, 0, 0, Le, 0, 0, Le, 0, 0);
+
+				singular = 0;
+				for(ii=0; ii<ne; ii++)
+					{
+					if(Le->dA[ii]==0.0)
+						{
+						singular = 1;
+						break;
+						}
+					}
+				//printf("singular %d\n", singular);
+				if(singular)
+					{
+					//d_print_mat(1, ne, Le->dA, 1);
+					ws->npd_reg_hess += 1;
+					goto compute_dreg;
+					}
 
 				TRSV_LNN(ne, Le, 0, 0, dpi, 0, dpi, 0);
 				TRSV_LTN(ne, Le, 0, 0, dpi, 0, dpi, 0);
@@ -1216,7 +1674,7 @@ printf("\nA_LQ * A_Q - A max err %e\n", max_err);
 				}
 			if(ng>0)
 				{
-				GEMM_R_DIAG(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, Ctx, 0, 0, Ctx, 0, 0);
+				GEMM_ND(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, Ctx, 0, 0, Ctx, 0, 0);
 				GEMV_N(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+1, nb, 1.0, lv, 0, lv, 0);
 				SYRK_LN(nv, ng, 1.0, Ctx, 0, 0, Ct, 0, 0, 1.0, Lv, 0, 0, Lv, 0, 0);
 				}
@@ -1232,9 +1690,26 @@ printf("\nA_LQ * A_Q - A max err %e\n", max_err);
 				}
 
 			GEMM_L_DIAG(nv, nv, 1.0, sv, 0, Lv, 0, 0, 0.0, Lv, 0, 0, Lv, 0, 0);
-			GEMM_R_DIAG(nv, nv, 1.0, Lv, 0, 0, sv, 0, 0.0, Lv, 0, 0, Lv, 0, 0);
-			DIARE(nv, arg->reg_prim, Lv, 0, 0);
+			GEMM_ND(nv, nv, 1.0, Lv, 0, 0, sv, 0, 0.0, Lv, 0, 0, Lv, 0, 0);
+			DIARE(nv, preg, Lv, 0, 0);
 			POTRF_L_MN(nv, nv, Lv, 0, 0, Lv, 0, 0);
+
+			int singular = 0;
+			for(ii=0; ii<nv; ii++)
+				{
+				if(Lv->dA[ii]==0.0)
+					{
+					singular = 1;
+					break;
+					}
+				}
+			//printf("singular %d\n", singular);
+			if(singular)
+				{
+				//d_print_mat(1, nv, Lv->dA, 1);
+				ws->npd_reg_hess += 1;
+				goto compute_preg;
+				}
 
 			VECCP(nv, lv, 0, dv, 0);
 			VECSC(nv, -1.0, dv, 0);
@@ -1243,13 +1718,15 @@ printf("\nA_LQ * A_Q - A max err %e\n", max_err);
 			TRSV_LNN(nv, Lv, 0, 0, dv, 0, dv, 0);
 			TRSV_LTN(nv, Lv, 0, 0, dv, 0, dv, 0);
 			GEMV_DIAG(nv, 1.0, sv, 0, dv, 0, 0.0, dv, 0, dv, 0);
+
 			}
 		else // no scale
 			{
+
 	//		TRCP_L(nv, Hg, 0, 0, Lv, 0, 0);
 			GECP(nv, nv, Hg, 0, 0, Lv, 0, 0);
 			ROWIN(nv, 1.0, res_g, 0, Lv, nv, 0);
-			DIARE(nv, arg->reg_prim, Lv, 0, 0);
+			DIARE(nv, preg, Lv, 0, 0);
 
 			if(ns>0)
 				{
@@ -1267,13 +1744,208 @@ printf("\nA_LQ * A_Q - A max err %e\n", max_err);
 				}
 			if(ng>0)
 				{
-				GEMM_R_DIAG(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, Ctx, 0, 0, Ctx, 0, 0);
+				GEMM_ND(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, Ctx, 0, 0, Ctx, 0, 0);
 				ROWIN(ng, 1.0, tmp_nbg+1, nb, Ctx, nv, 0);
 				SYRK_POTRF_LN_MN(nv+1, nv, ng, Ctx, 0, 0, Ct, 0, 0, Lv, 0, 0, Lv, 0, 0);
 				}
 			else
 				{
 				POTRF_L_MN(nv+1, nv, Lv, 0, 0, Lv, 0, 0);
+				}
+
+			int singular = 0;
+			for(ii=0; ii<nv; ii++)
+				{
+				if(Lv->dA[ii]==0.0)
+					{
+					singular = 1;
+					break;
+					}
+				}
+			//printf("singular %d\n", singular);
+			if(singular)
+				{
+				//d_print_mat(1, nv, Lv->dA, 1);
+
+				ws->npd_reg_hess += 1;
+
+				goto compute_preg; // inertia correction
+
+				//printf("\ncheck H\n");
+				//blasfeo_print_dmat(nv, nv, Hg, 0, 0);
+
+				#if 0 // potrf+syrk regularization of original hessian
+
+				GESE(nv, nv, 0.0, Lv+1, 0, 0);
+				POTRF_L(nv, Hg, 0, 0, Lv+1, 0, 0);
+				SYRK_LN(nv, nv, 1.0, Lv+1, 0, 0, Lv+1, 0, 0, 0.0, Lv, 0, 0, Lv, 0, 0);
+				ROWIN(nv, 1.0, res_g, 0, Lv, nv, 0);
+				DIARE(nv, preg, Lv, 0, 0);
+
+				if(nb>0)
+					{
+					DIAAD_SP(nb, 1.0, tmp_nbg+0, 0, idxb, Lv, 0, 0);
+					ROWAD_SP(nb, 1.0, tmp_nbg+1, 0, idxb, Lv, nv, 0);
+					}
+				if(ng>0)
+					{
+					GEMM_ND(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, Ctx, 0, 0, Ctx, 0, 0);
+					ROWIN(ng, 1.0, tmp_nbg+1, nb, Ctx, nv, 0);
+					SYRK_POTRF_LN_MN(nv+1, nv, ng, Ctx, 0, 0, Ct, 0, 0, Lv, 0, 0, Lv, 0, 0);
+					}
+				else
+					{
+					POTRF_L_MN(nv+1, nv, Lv, 0, 0, Lv, 0, 0);
+					}
+
+				#elif 1 // eigen regularization of Hessian+barrier
+
+				GECP(nv, nv, Hg, 0, 0, Lv, 0, 0);
+				ROWIN(nv, 1.0, res_g, 0, Lv, nv, 0);
+				//DIARE(nv, preg, Lv, 0, 0);
+				if(nb>0)
+					{
+					DIAAD_SP(nb, 1.0, tmp_nbg+0, 0, idxb, Lv, 0, 0);
+					ROWAD_SP(nb, 1.0, tmp_nbg+1, 0, idxb, Lv, nv, 0);
+					}
+				if(ng>0)
+					{
+					GEMM_ND(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, Ctx, 0, 0, Ctx, 0, 0);
+					ROWIN(ng, 1.0, tmp_nbg+1, nb, Ctx, nv, 0);
+					SYRK_LN_MN(nv+1, nv, ng, 1.0, Ctx, 0, 0, Ct, 0, 0, 1.0, Lv, 0, 0, Lv, 0, 0);
+					}
+				TRTR_L(nv, Lv, 0, 0, Lv, 0, 0);
+
+				#if 1
+				UNPACK_MAT(nv, nv, Lv, 0, 0, ws->eig_V, nv);
+				//d_print_mat(nv, nv, ws->eig_V, nv);
+				acados_eigen_decomposition(nv, ws->eig_V, ws->eig_d, ws->eig_e);
+				#if 0
+				d_print_mat(nv, nv, ws->eig_V, nv);
+				d_print_mat(1, nv, ws->eig_d, 1);
+				d_print_mat(1, nv, ws->eig_e, 1);
+				struct STRMAT W0; blasfeo_allocate_dmat(nv, nv, &W0);
+				struct STRMAT W1; blasfeo_allocate_dmat(nv, nv, &W1);
+				struct STRMAT W2; blasfeo_allocate_dmat(nv, nv, &W2);
+				struct STRVEC w; blasfeo_allocate_dvec(nv, &w);
+				blasfeo_pack_tran_dmat(nv, nv, ws->eig_V, nv, &W0, 0, 0);
+				blasfeo_print_dmat(nv, nv, &W0, 0, 0);
+				blasfeo_pack_dvec(nv, ws->eig_d, 1, &w, 0);
+				blasfeo_print_dvec(nv, &w, 0);
+				blasfeo_dgemm_nd(nv, nv, 1.0, &W0, 0, 0, &w, 0, 0.0, &W1, 0, 0, &W1, 0, 0);
+				blasfeo_print_dmat(nv, nv, &W1, 0, 0);
+				blasfeo_dgemm_nt(nv, nv, nv, 1.0, &W1, 0, 0, &W0, 0, 0, 0.0, Lv, 0, 0, &W2, 0, 0);
+				blasfeo_print_dmat(nv, nv, &W2, 0, 0);
+				blasfeo_dgemm_nt(nv, nv, nv, 1.0, &W1, 0, 0, &W0, 0, 0, -1.0, Lv, 0, 0, &W2, 0, 0);
+				blasfeo_print_dmat(nv, nv, &W2, 0, 0);
+				exit(1);
+				#endif
+
+				#if 1
+				REAL neig = 0.0;
+				REAL peig = 1e30;
+				for(int ii=0; ii<nv; ii++)
+					{
+					REAL eig = ws->eig_d[ii];
+					if(eig<neig)
+						neig = eig;
+					if(eig>=0.0 && eig<peig)
+						peig = eig;
+					}
+				REAL meig = -neig<peig ? -neig : peig;
+				//meig = -neig;
+				//printf("\nmost negative eig %e smallest positive eig %e min %e\n", neig, peig, meig);
+				//REAL treg = - neig + 1e-3; // project I
+				REAL treg = - 2.0*neig + preg; // mirror I
+				//REAL treg = - neig + meig + preg; // mirror I
+				DIARE(nv, treg, Lv, 0, 0);
+				#else
+				// mirror/project single eigenvalues
+				for(int ii=0; ii<nv; ii++)
+					{
+					if(ws->eig_d[ii]<0.0)
+						//ws->eig_d[ii] = 1e-3; // project one
+						ws->eig_d[ii] = - ws->eig_d[ii]; // mirror one
+					//ws->eig_d[ii] += preg;
+					ws->eig_d[ii] = sqrt(ws->eig_d[ii]);
+					}
+				//d_print_mat(1, nv, ws->eig_d, 1);
+				PACK_VEC(nv, ws->eig_d, 1, ws->tmp_nv, 0);
+				PACK_TRAN_MAT(nv, nv, ws->eig_V, nv, Lv+0, 0, 0);
+				//blasfeo_print_dmat(nv, nv, Lv+0, 0, 0);
+				GEMM_ND(nv, nv, 1.0, Lv+0, 0, 0, tmp_nv, 0, 0.0, Lv+1, 0, 0, Lv+1, 0, 0);
+				//blasfeo_print_dmat(nv, nv, Lv+1, 0, 0);
+				SYRK_LN(nv, nv, 1.0, Lv+1, 0, 0, Lv+1, 0, 0, 0.0, Lv+0, 0, 0, Lv+0, 0, 0);
+				//GEMM_NT(nv, nv, nv, 1.0, Lv+1, 0, 0, Lv+1, 0, 0, 0.0, Lv+0, 0, 0, Lv+0, 0, 0);
+				DIARE(nv, preg, Lv, 0, 0);
+				//blasfeo_print_dmat(nv, nv, Lv+0, 0, 0);
+				//exit(1);
+				#endif
+				#endif
+
+				#if 0
+				UNPACK_MAT(nv, nv, Lv, 0, 0, ws->eig_V, nv);
+				d_print_mat(nv, nv, ws->eig_V, nv);
+				acados_eigen_decomposition(nv, ws->eig_V, ws->eig_d, ws->eig_e);
+				d_print_mat(nv, nv, ws->eig_V, nv);
+				d_print_mat(1, nv, ws->eig_d, 1);
+				d_print_mat(1, nv, ws->eig_e, 1);
+				#endif
+
+				POTRF_L_MN(nv+1, nv, Lv, 0, 0, Lv, 0, 0);
+
+				#else // eigen regularization of original hessian
+
+				// TODO only do once per IPM solve
+				GECP(nv, nv, Hg, 0, 0, Lv, 0, 0);
+				TRTR_L(nv, Lv, 0, 0, Lv, 0, 0);
+				UNPACK_MAT(nv, nv, Lv, 0, 0, ws->eig_V, nv);
+				//UNPACK_MAT(nv, nv, Hg, 0, 0, ws->eig_V, nv);
+				//d_print_mat(nv, nv, ws->eig_V, nv);
+				acados_eigen_decomposition(nv, ws->eig_V, ws->eig_d, ws->eig_e);
+				//d_print_mat(nv, nv, ws->eig_V, nv);
+				//d_print_mat(1, nv, ws->eig_d, 1);
+				//d_print_mat(1, nv, ws->eig_e, 1);
+
+				// TODO void recomputing everything again
+				GECP(nv, nv, Hg, 0, 0, Lv, 0, 0);
+				ROWIN(nv, 1.0, res_g, 0, Lv, nv, 0);
+				//DIARE(nv, preg, Lv, 0, 0);
+				#if 1
+				REAL neig = 0.0;
+				for(int ii=0; ii<nv; ii++)
+					if(ws->eig_d[ii]<neig)
+						neig = ws->eig_d[ii];
+				//printf("\nmost negative eig %e\n", neig);
+				neig = - neig + preg; // project I
+				//neig = - 2.0*neig + preg; // mirror I
+				DIARE(nv, neig, Lv, 0, 0);
+				#else
+				for(int ii=0; ii<nv; ii++)
+					if(ws->eig_d[ii]<0.0)
+						MATEL(Lv, ii, ii) += - ws->eig_d[ii] + preg; // project one
+						//MATEL(Lv, ii, ii) += - 2.0*ws->eig_d[ii] + preg; // mirror one
+				#endif
+				//blasfeo_print_dmat(nv, nv, Lv, 0, 0);
+
+				if(nb>0)
+					{
+					DIAAD_SP(nb, 1.0, tmp_nbg+0, 0, idxb, Lv, 0, 0);
+					ROWAD_SP(nb, 1.0, tmp_nbg+1, 0, idxb, Lv, nv, 0);
+					}
+				if(ng>0)
+					{
+					GEMM_ND(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, Ctx, 0, 0, Ctx, 0, 0);
+					ROWIN(ng, 1.0, tmp_nbg+1, nb, Ctx, nv, 0);
+					SYRK_POTRF_LN_MN(nv+1, nv, ng, Ctx, 0, 0, Ct, 0, 0, Lv, 0, 0, Lv, 0, 0);
+					}
+				else
+					{
+					POTRF_L_MN(nv+1, nv, Lv, 0, 0, Lv, 0, 0);
+					}
+
+				#endif
+
 				}
 
 			ROWEX(nv, -1.0, Lv, nv, 0, dv, 0);
@@ -1283,9 +1955,6 @@ printf("\nA_LQ * A_Q - A max err %e\n", max_err);
 
 		} // ne>0
 
-//blasfeo_print_tran_dvec(nv, dv, 0);
-//blasfeo_print_tran_dvec(ne, dpi, 0);
-//exit(1);
 	if(nb+ng+ns>0)
 		{
 		if(nb>0)
@@ -1303,6 +1972,20 @@ printf("\nA_LQ * A_Q - A max err %e\n", max_err);
 		COMPUTE_LAM_T_QP(qp->d->pa, qp->m->pa, qp_sol->lam->pa, qp_sol->t->pa, cws);
 		}
 
+	// save back preg
+	if(preg_init)
+		{
+		ws->preg_last = preg;
+		}
+
+	// save back preg
+	if(dreg_init)
+		{
+		ws->dreg_last = dreg;
+		}
+
+	ws->last_lq_fact = 0;
+
 	return;
 
 	}
@@ -1311,6 +1994,12 @@ printf("\nA_LQ * A_Q - A max err %e\n", max_err);
 
 void DENSE_QP_FACT_LQ_SOLVE_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_SOL *qp_sol, struct DENSE_QP_IPM_ARG *arg, struct DENSE_QP_IPM_WS *ws)
 	{
+
+	if(ws->npd_hess)
+		{
+		DENSE_QP_FACT_SOLVE_KKT_STEP(qp, qp_sol, arg, ws);
+		return;
+		}
 
 	int ii;
 
@@ -1373,6 +2062,8 @@ void DENSE_QP_FACT_LQ_SOLVE_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_SOL *q
 	if(ne>0)
 		{
 
+		// TODO check hessian singularity
+
 		if(arg->kkt_fact_alg==0) // null space method
 			{
 
@@ -1414,7 +2105,7 @@ void DENSE_QP_FACT_LQ_SOLVE_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_SOL *q
 			if(ng>0)
 				{
 				GEMV_N(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+1, nb, 1.0, lv, 0, lv, 0);
-				GEMM_R_DIAG(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, Ctx, 0, 0, Ctx, 0, 0);
+				GEMM_ND(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, Ctx, 0, 0, Ctx, 0, 0);
 				SYRK_LN(nv, ng, 1.0, Ctx, 0, 0, Ct, 0, 0, 1.0, Lv, 0, 0, Lv, 0, 0);
 				}
 
@@ -1489,7 +2180,7 @@ void DENSE_QP_FACT_LQ_SOLVE_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_SOL *q
 					tmp = sqrt( tmp );
 					BLASFEO_DVECEL(tmp_nbg+0, nb+ii) = tmp;
 					}
-				GEMM_R_DIAG(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, lq1, 0, nv+nv, lq1, 0, nv+nv);
+				GEMM_ND(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, lq1, 0, nv+nv, lq1, 0, nv+nv);
 				GEMV_N(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+1, nb, 1.0, lv, 0, lv, 0);
 				}
 
@@ -1580,6 +2271,23 @@ void DENSE_QP_FACT_LQ_SOLVE_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_SOL *q
 			TRCP_L(nv, Hg, 0, 0, Lv+1, 0, 0);
 			DIARE(nv, arg->reg_prim, Lv+1, 0, 0);
 			POTRF_L(nv, Lv+1, 0, 0, Lv+1, 0, 0);
+			// check for singular
+			int singular = 0;
+			for(ii=0; ii<nv; ii++)
+				{
+				if((Lv+1)->dA[ii]==0.0)
+					{
+					singular = 1;
+					break;
+					}
+				}
+			//printf("singular %d\n", singular);
+			if(singular)
+				{
+				ws->npd_hess = 1;
+				DENSE_QP_FACT_SOLVE_KKT_STEP(qp, qp_sol, arg, ws);
+				return;
+				}
 			ws->use_hess_fact=1;
 			}
 
@@ -1614,7 +2322,7 @@ void DENSE_QP_FACT_LQ_SOLVE_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_SOL *q
 				tmp = sqrt( tmp );
 				BLASFEO_DVECEL(tmp_nbg+0, nb+ii) = tmp;
 				}
-			GEMM_R_DIAG(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, lq1, 0, nv+nv, lq1, 0, nv+nv);
+			GEMM_ND(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, lq1, 0, nv+nv, lq1, 0, nv+nv);
 			GEMV_N(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+1, nb, 1.0, lv, 0, lv, 0);
 			}
 
@@ -1679,6 +2387,8 @@ exit(1);
 
 		COMPUTE_LAM_T_QP(qp->d->pa, qp->m->pa, qp_sol->lam->pa, qp_sol->t->pa, cws);
 		}
+
+	ws->last_lq_fact = 1;
 
 	return;
 
@@ -1760,7 +2470,7 @@ void DENSE_QP_FACT_SOLVE_LU_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_SOL *q
 			if(ng>0)
 				{
 				GEMV_N(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+1, nb, 1.0, lv, 0, lv, 0);
-				GEMM_R_DIAG(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, Ctx, 0, 0, Ctx, 0, 0);
+				GEMM_ND(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, Ctx, 0, 0, Ctx, 0, 0);
 				SYRK_LN(nv, ng, 1.0, Ctx, 0, 0, Ct, 0, 0, 1.0, Lv, 0, 0, Lv, 0, 0);
 				}
 
@@ -1775,7 +2485,7 @@ void DENSE_QP_FACT_SOLVE_LU_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_SOL *q
 				}
 
 			GEMM_L_DIAG(nv, nv, 1.0, sv, 0, Lv, 0, 0, 0.0, Lv, 0, 0, Lv, 0, 0);
-			GEMM_R_DIAG(nv, nv, 1.0, Lv, 0, 0, sv, 0, 0.0, Lv, 0, 0, Lv, 0, 0);
+			GEMM_ND(nv, nv, 1.0, Lv, 0, 0, sv, 0, 0.0, Lv, 0, 0, Lv, 0, 0);
 			DIARE(nv, arg->reg_prim, Lv, 0, 0);
 			POTRF_L(nv, Lv, 0, 0, Lv, 0, 0);
 
@@ -1783,7 +2493,7 @@ void DENSE_QP_FACT_SOLVE_LU_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_SOL *q
 			VECCP(nv, lv, 0, dv, 0);
 
 			GECP(ne, nv, A, 0, 0, AL, 0, 0);
-			GEMM_R_DIAG(ne, nv, 1.0, AL, 0, 0, sv, 0, 0.0, AL, 0, 0, AL, 0, 0);
+			GEMM_ND(ne, nv, 1.0, AL, 0, 0, sv, 0, 0.0, AL, 0, 0, AL, 0, 0);
 			TRSM_RLTN(ne, nv, 1.0, Lv, 0, 0, AL, 0, 0, AL, 0, 0);
 
 			TRSV_LNN(nv, Lv, 0, 0, lv, 0, lv, 0);
@@ -1802,7 +2512,7 @@ void DENSE_QP_FACT_SOLVE_LU_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_SOL *q
 				}
 
 			GEMM_L_DIAG(ne, ne, 1.0, se, 0, Le, 0, 0, 0.0, Le, 0, 0, Le, 0, 0);
-			GEMM_R_DIAG(ne, ne, 1.0, Le, 0, 0, se, 0, 0.0, Le, 0, 0, Le, 0, 0);
+			GEMM_ND(ne, ne, 1.0, Le, 0, 0, se, 0, 0.0, Le, 0, 0, Le, 0, 0);
 			DIARE(ne, arg->reg_prim, Le, 0, 0);
 			POTRF_L(ne, Le, 0, 0, Le, 0, 0);
 
@@ -1846,7 +2556,7 @@ void DENSE_QP_FACT_SOLVE_LU_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_SOL *q
 			if(ng>0)
 				{
 				GEMV_N(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+1, nb, 1.0, lv, 0, lv, 0);
-				GEMM_R_DIAG(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, Ctx, 0, 0, Ctx, 0, 0);
+				GEMM_ND(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, Ctx, 0, 0, Ctx, 0, 0);
 				SYRK_LN(nv, ng, 1.0, Ctx, 0, 0, Ct, 0, 0, 1.0, Lv, 0, 0, Lv, 0, 0);
 				}
 
@@ -1916,7 +2626,7 @@ void DENSE_QP_FACT_SOLVE_LU_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_SOL *q
 				}
 			if(ng>0)
 				{
-				GEMM_R_DIAG(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, Ctx, 0, 0, Ctx, 0, 0);
+				GEMM_ND(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, Ctx, 0, 0, Ctx, 0, 0);
 				GEMV_N(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+1, nb, 1.0, lv, 0, lv, 0);
 				SYRK_LN(nv, ng, 1.0, Ctx, 0, 0, Ct, 0, 0, 1.0, Lv, 0, 0, Lv, 0, 0);
 				}
@@ -1932,7 +2642,7 @@ void DENSE_QP_FACT_SOLVE_LU_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_SOL *q
 				}
 
 			GEMM_L_DIAG(nv, nv, 1.0, sv, 0, Lv, 0, 0, 0.0, Lv, 0, 0, Lv, 0, 0);
-			GEMM_R_DIAG(nv, nv, 1.0, Lv, 0, 0, sv, 0, 0.0, Lv, 0, 0, Lv, 0, 0);
+			GEMM_ND(nv, nv, 1.0, Lv, 0, 0, sv, 0, 0.0, Lv, 0, 0, Lv, 0, 0);
 			DIARE(nv, arg->reg_prim, Lv, 0, 0);
 			POTRF_L_MN(nv, nv, Lv, 0, 0, Lv, 0, 0);
 
@@ -1966,7 +2676,7 @@ void DENSE_QP_FACT_SOLVE_LU_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_SOL *q
 				}
 			if(ng>0)
 				{
-				GEMM_R_DIAG(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, Ctx, 0, 0, Ctx, 0, 0);
+				GEMM_ND(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, Ctx, 0, 0, Ctx, 0, 0);
 				ROWIN(ng, 1.0, tmp_nbg+1, nb, Ctx, nv, 0);
 				SYRK_LN_MN(nv+1, nv, ng, 1.0, Ctx, 0, 0, Ct, 0, 0, 1.0, Lv, 0, 0, Lv, 0, 0);
 				}

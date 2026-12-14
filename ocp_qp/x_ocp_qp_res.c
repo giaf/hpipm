@@ -199,7 +199,7 @@ void OCP_QP_RES_CREATE(struct OCP_QP_DIM *dim, struct OCP_QP_RES *res, void *mem
 	if(c_ptr > ((char *) mem) + res->memsize)
 		{
 #ifdef EXT_DEP
-		printf("\ncreate_ocp_qp_res: outside memory bounds!\n\n");
+		printf("\nocp_qp_res_create: outside memory bounds!\n\n");
 #endif
 		exit(1);
 		}
@@ -405,7 +405,7 @@ void OCP_QP_RES_COMPUTE(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP
 		int nc_mask = 0;
 		for(ii=0; ii<=N; ii++)
 			for(jj=0; jj<2*nb[ii]+2*ng[ii]+2*ns[ii]; jj++)
-				if((d_mask+ii)->pa[jj]==1.0)
+				if((d_mask+ii)->pa[jj]!=0.0)
 					nc_mask++;
 				else
 					mask_constr = 1; // at least one masked constraint
@@ -509,17 +509,17 @@ void OCP_QP_RES_COMPUTE(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP
 
 			}
 
-		mu += VECMULDOT(2*nb0+2*ng0+2*ns0, tmp_lam_mask, 0, t+ii, 0, res_m+ii, 0);
+		//mu += VECMULDOT(2*nb0+2*ng0+2*ns0, tmp_lam_mask, 0, t+ii, 0, res_m+ii, 0);
+		VECMUL(2*nb0+2*ng0+2*ns0, tmp_lam_mask, 0, t+ii, 0, res_m+ii, 0);
 		AXPY(2*nb0+2*ng0+2*ns0, -1.0, m+ii, 0, res_m+ii, 0, res_m+ii, 0); // TODO not necessary if m is zero
 		if(mask_constr)
 			VECMUL(2*nb0+2*ng0+2*ns0, d_mask+ii, 0, res_m+ii, 0, res_m+ii, 0); // TODO not necessary if m is zero
 
 		// TODO mask res_g for the slacks of the soft constraints ??? no !!!
 
-		//for(jj=0; jj<2*nb0+2*ng0+2*ns0; jj++)
-		//	{
-		//	res_m_sum += BLASFEO_VECEL(res_m+ii, jj);
-		//	}
+		REAL tmu = 0.0;
+		VECNRM_1(2*nb0+2*ng0+2*ns0, res_m+ii, 0, &tmu);
+		mu += tmu;
 		}
 
 	//res->res_mu = mu*nct_inv;
@@ -532,7 +532,66 @@ void OCP_QP_RES_COMPUTE(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP
 
 
 
-void OCP_QP_RES_COMPUTE_LIN (struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP_QP_SOL *qp_step, struct OCP_QP_RES *res, struct OCP_QP_RES_WS *ws)
+void OCP_QP_RES_COMPUTE_MU(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP_QP_RES *res, struct OCP_QP_RES_WS *ws)
+	{
+
+	// loop index
+	int ii, jj, idx;
+
+	//
+	int N = qp->dim->N;
+	int *nb = qp->dim->nb;
+	int *ng = qp->dim->ng;
+	int *ns = qp->dim->ns;
+
+	struct STRVEC *d_mask = qp->d_mask;
+
+	struct STRVEC *res_m = res->res_m;
+
+	int mask_constr = 0;
+	REAL nc_mask_inv = 0.0;
+	if(ws->valid_nc_mask==1)
+		{
+		mask_constr = ws->mask_constr;
+		nc_mask_inv = ws->nc_mask_inv;
+		}
+	else
+		{
+		int nc_mask = 0;
+		for(ii=0; ii<=N; ii++)
+			for(jj=0; jj<2*nb[ii]+2*ng[ii]+2*ns[ii]; jj++)
+				if((d_mask+ii)->pa[jj]!=0.0)
+					nc_mask++;
+				else
+					mask_constr = 1; // at least one masked constraint
+		if(nc_mask>0)
+			nc_mask_inv = 1.0/nc_mask;
+		// do not store these in ws, to guard against changes in d_mask
+		}
+
+	//
+	REAL mu = 0.0;
+
+	// loop over stages
+	for(ii=0; ii<=N; ii++)
+		{
+
+		REAL tmu = 0.0;
+		VECNRM_1(2*nb[ii]+2*ng[ii]+2*ns[ii], res_m+ii, 0, &tmu);
+		mu += tmu;
+		}
+
+	//res->res_mu = mu*nct_inv;
+	res->res_mu = mu*nc_mask_inv;
+	res->res_mu_sum = mu;
+
+	return;
+
+	}
+
+
+
+void OCP_QP_RES_COMPUTE_LIN(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP_QP_SOL *qp_step, struct OCP_QP_RES *res, struct OCP_QP_RES_WS *ws)
 	{
 
 	// loop index
@@ -586,13 +645,10 @@ void OCP_QP_RES_COMPUTE_LIN (struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struc
 		{
 		for(ii=0; ii<=N; ii++)
 			for(jj=0; jj<2*nb[ii]+2*ng[ii]+2*ns[ii]; jj++)
-				if((d_mask+ii)->pa[jj]!=1.0)
+				if((d_mask+ii)->pa[jj]==0.0)
 					mask_constr = 1; // at least one masked constraint
 		// do not store these in ws, to guard against changes in d_mask
 		}
-
-	//
-	REAL mu = 0.0;
 
 	// loop over stages
 	for(ii=0; ii<=N; ii++)

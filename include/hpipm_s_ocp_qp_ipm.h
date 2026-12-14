@@ -58,6 +58,7 @@ extern "C" {
 
 struct s_ocp_qp_ipm_arg
 	{
+	struct s_ocp_qp_dim *dim;
 	float mu0; // initial value for complementarity slackness
 	float alpha_min; // exit cond on step length
 	float res_g_max; // exit cond on inf norm of residuals
@@ -71,10 +72,12 @@ struct s_ocp_qp_ipm_arg
 	float tau_min; // min value of barrier parameter
 	float lam0_min; // min value in lam vector at hot start initialization
 	float t0_min; // min value in t vector at hot start initialization
+	float m_safe; // in [0,1], for m>0 it trades off aggressive step sizes with robustness for any starting point
 	int iter_max; // exit cond in iter number
 	int stat_max; // iterations saved in stat
 	int pred_corr; // use Mehrotra's predictor-corrector IPM algirthm
 	int cond_pred_corr; // conditional Mehrotra's predictor-corrector
+	int mehr_prob; // use Mehrotra probing: 0 no, 1 at iter with reg hessian, 2 always
 	int itref_pred_max; // max number of iterative refinement steps for predictor step
 	int itref_corr_max; // max number of iterative refinement steps for corrector step
 	int warm_start; // 0 no warm start, 1 warm start primal sol, 2 warm start primal and dual sol, 3 hot start
@@ -120,21 +123,30 @@ struct s_ocp_qp_ipm_ws
 	struct blasfeo_smat *Lh;
 	struct blasfeo_smat *AL;
 	struct blasfeo_smat *lq0;
-	struct blasfeo_smat *tmp_nxM_nxM;
+	struct blasfeo_smat *tmp_nuxM_nuxM;
 	float *stat; // convergence statistics
+	//float *eig_V;
+	//float *eig_d;
+	//float *eig_e;
 	int *use_hess_fact;
+	int *d_mask_idxe; // encoding original d_mask indexed by idxe: 00 no bound, 01 lower, 10 upper, 11 both
 	void *lq_work0;
 	float qp_res[4]; // infinity norm of residuals
+	float preg_last;
 	int iter; // iteration number
 	int stat_max; // iterations saved in stat
 	int stat_m; // number of recorded stat per IPM iter
 	int use_Pb;
 	int status; // solver status
-	int square_root_alg; // cache from arg
+	//int square_root_alg; // cache from arg XXX not needed any more since ws won't depend on it
+	int last_square_root_alg; // actual square root alg at last iter
 	int lq_fact; // cache from arg
+	int last_lq_fact; // actual lq fact at last iter
 	int mask_constr; // use constr mask
 	int valid_ric_vec; // meaningful riccati vectors
 	int valid_ric_p; // form of riccati p: 0 p*inv(L), 1 p
+	int npd_reg_hess; // at last iter, hessian has been regularized to get positive (semi) definite
+	int npd_hess; // can be used to signal that hessian has been found to be not positive definite
 	hpipm_size_t memsize;
 	};
 
@@ -172,8 +184,14 @@ void s_ocp_qp_ipm_arg_set_reg_prim(float *reg_prim, struct s_ocp_qp_ipm_arg *arg
 void s_ocp_qp_ipm_arg_set_warm_start(int *warm_start, struct s_ocp_qp_ipm_arg *arg);
 // Mehrotra's predictor-corrector IPM algorithm: 0 no predictor-corrector, 1 use predictor-corrector
 void s_ocp_qp_ipm_arg_set_pred_corr(int *pred_corr, struct s_ocp_qp_ipm_arg *arg);
+// maximum number of iterative refinement steps for the corrector
+void s_ocp_qp_ipm_arg_set_itref_corr_max(int *itref_corr_max, struct s_ocp_qp_ipm_arg *arg);
+// factorization strategy: 0 syrk+potrf, 1 mixed, 2 LQ
+void s_ocp_qp_ipm_arg_set_lq_fact(int *lq_fact, struct s_ocp_qp_ipm_arg *arg);
 // conditional predictor-corrector: 0 no conditinal predictor-corrector, 1 conditional predictor-corrector
 void s_ocp_qp_ipm_arg_set_cond_pred_corr(int *value, struct s_ocp_qp_ipm_arg *arg);
+// Mehrotra probing: 0 no, 1 at iter with regularized hessian, 2 always
+void s_ocp_qp_ipm_arg_set_mehr_prob(int *mehr_prob, struct s_ocp_qp_ipm_arg *arg);
 // set riccati algorithm: 0 classic, 1 square-root
 void s_ocp_qp_ipm_arg_set_ric_alg(int *alg, struct s_ocp_qp_ipm_arg *arg);
 // dual solution of equality constraints (only for abs_form==1)
@@ -194,6 +212,8 @@ void s_ocp_qp_ipm_arg_set_lam0_min(float *value, struct s_ocp_qp_ipm_arg *arg);
 void s_ocp_qp_ipm_arg_set_t0_min(float *value, struct s_ocp_qp_ipm_arg *arg);
 // set split step: 0 same step, 1 different step for primal and dual variables
 void s_ocp_qp_ipm_arg_set_split_step(int *value, struct s_ocp_qp_ipm_arg *arg);
+// in [0,1], for m>0 it trades off aggressive step sizes with robustness for any starting point
+void s_ocp_qp_ipm_arg_set_m_safe(float *value, struct s_ocp_qp_ipm_arg *arg);
 // variables initialization scheme
 void s_ocp_qp_ipm_arg_set_var_init_scheme(int *value, struct s_ocp_qp_ipm_arg *arg);
 // clip t and lam: 0 no, 1 in Gamma computation, 2 in solution
