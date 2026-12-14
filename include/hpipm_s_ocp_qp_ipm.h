@@ -146,6 +146,7 @@ struct s_ocp_qp_ipm_ws
 	int valid_ric_vec; // meaningful riccati vectors
 	int valid_ric_p; // form of riccati p: 0 p*inv(L), 1 p
 	int npd_reg_hess; // at last iter, hessian has been regularized to get positive (semi) definite
+	int npd_reg_hess_sum; // sum of npd_reg_hess over all iter
 	int npd_hess; // can be used to signal that hessian has been found to be not positive definite
 	hpipm_size_t memsize;
 	};
