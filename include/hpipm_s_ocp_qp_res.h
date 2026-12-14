@@ -98,6 +98,8 @@ void s_ocp_qp_res_compute(struct s_ocp_qp *qp, struct s_ocp_qp_sol *qp_sol, stru
 void s_ocp_qp_res_compute_mu(struct s_ocp_qp *qp, struct s_ocp_qp_sol *qp_sol, struct s_ocp_qp_res *res, struct s_ocp_qp_res_ws *ws);
 //
 void s_ocp_qp_res_compute_lin(struct s_ocp_qp *qp, struct s_ocp_qp_sol *qp_sol, struct s_ocp_qp_sol *qp_step, struct s_ocp_qp_res *res, struct s_ocp_qp_res_ws *ws);
+// only res_g and res_b; res_max[2] and res_max[3] are set to zero
+void s_ocp_qp_res_compute_lin_red(struct s_ocp_qp *qp, struct s_ocp_qp_sol *qp_sol, struct s_ocp_qp_sol *qp_step, struct s_ocp_qp_res *res, struct s_ocp_qp_res_ws *ws);
 //
 void s_ocp_qp_res_compute_inf_norm(struct s_ocp_qp_res *res);
 //

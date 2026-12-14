@@ -267,6 +267,8 @@ void DENSE_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct DENSE_QP_IPM_ARG 
 	DENSE_QP_IPM_ARG_SET_T_LAM_MIN(&t_lam_min, arg);
 	DENSE_QP_IPM_ARG_SET_T0_INIT(&t0_init, arg);
 	DENSE_QP_IPM_ARG_SET_UPDATE_FACT_EXIT(&update_fact_exit, arg);
+	int res_lin_red = 0;
+	DENSE_QP_IPM_ARG_SET_RES_LIN_RED(&res_lin_red, arg);
 
 	return;
 
@@ -399,6 +401,10 @@ void DENSE_QP_IPM_ARG_SET(char *field, void *value, struct DENSE_QP_IPM_ARG *arg
 	else if(hpipm_strcmp(field, "update_fact_exit"))
 		{
 		DENSE_QP_IPM_ARG_SET_UPDATE_FACT_EXIT(value, arg);
+		}
+	else if(hpipm_strcmp(field, "res_lin_red"))
+		{
+		DENSE_QP_IPM_ARG_SET_RES_LIN_RED(value, arg);
 		}
 	else
 		{
@@ -653,6 +659,14 @@ void DENSE_QP_IPM_ARG_SET_T0_INIT(int *value, struct DENSE_QP_IPM_ARG *arg)
 void DENSE_QP_IPM_ARG_SET_UPDATE_FACT_EXIT(int *value, struct DENSE_QP_IPM_ARG *arg)
 	{
 	arg->update_fact_exit = *value;
+	return;
+	}
+
+
+
+void DENSE_QP_IPM_ARG_SET_RES_LIN_RED(int *res_lin_red, struct DENSE_QP_IPM_ARG *arg)
+	{
+	arg->res_lin_red = *res_lin_red;
 	return;
 	}
 
@@ -1866,16 +1880,23 @@ void DENSE_QP_IPM_DELTA_STEP(int kk, struct DENSE_QP *qp, struct DENSE_QP_SOL *q
 			}
 
 		// compute res of linear system
-		DENSE_QP_RES_COMPUTE_LIN(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_ws);
-		// TODO mask
-		//if(ws->mask_constr)
-		//	{
-		//	// mask out disregarded constraints
-		//	//VECMUL(2*ns, qp->d_mask, 2*nb+2*ng, ws->res_itref->res_g, nv, ws->res_itref->res_g, nv);
-		//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_d, 0, ws->res_itref->res_d, 0);
-		//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_m, 0, ws->res_itref->res_m, 0);
-		//	}
-		DENSE_QP_RES_COMPUTE_INF_NORM(ws->res_itref);
+		if(arg->res_lin_red)
+			{
+			DENSE_QP_RES_COMPUTE_LIN_RED(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_ws);
+			}
+		else
+			{
+			DENSE_QP_RES_COMPUTE_LIN(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_ws);
+			// TODO mask
+			//if(ws->mask_constr)
+			//	{
+			//	// mask out disregarded constraints
+			//	//VECMUL(2*ns, qp->d_mask, 2*nb+2*ng, ws->res_itref->res_g, nv, ws->res_itref->res_g, nv);
+			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_d, 0, ws->res_itref->res_d, 0);
+			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_m, 0, ws->res_itref->res_m, 0);
+			//	}
+			DENSE_QP_RES_COMPUTE_INF_NORM(ws->res_itref);
+			}
 		itref_qp_norm[0] = ws->res_itref->res_max[0];
 		itref_qp_norm[1] = ws->res_itref->res_max[1];
 		itref_qp_norm[2] = ws->res_itref->res_max[2];
@@ -1947,15 +1968,22 @@ void DENSE_QP_IPM_DELTA_STEP(int kk, struct DENSE_QP *qp, struct DENSE_QP_SOL *q
 		{
 		if (!(ws->lq_fact == 1 & force_lq == 0)) // skip residual evaluation in case LQ-fallback is active but not triggered.
 			{
-			DENSE_QP_RES_COMPUTE_LIN(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_ws);
-			//if(ws->mask_constr)
-			//	{
-			//	// mask out disregarded constraints
-			//	//VECMUL(2*ns, qp->d_mask, 2*nb+2*ng, ws->res_itref->res_g, nv, ws->res_itref->res_g, nv);
-			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_d, 0, ws->res_itref->res_d, 0);
-			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_m, 0, ws->res_itref->res_m, 0);
-			//	}
-			DENSE_QP_RES_COMPUTE_INF_NORM(ws->res_itref);
+			if(arg->res_lin_red)
+				{
+				DENSE_QP_RES_COMPUTE_LIN_RED(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_ws);
+				}
+			else
+				{
+				DENSE_QP_RES_COMPUTE_LIN(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_ws);
+				//if(ws->mask_constr)
+				//	{
+				//	// mask out disregarded constraints
+				//	//VECMUL(2*ns, qp->d_mask, 2*nb+2*ng, ws->res_itref->res_g, nv, ws->res_itref->res_g, nv);
+				//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_d, 0, ws->res_itref->res_d, 0);
+				//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_m, 0, ws->res_itref->res_m, 0);
+				//	}
+				DENSE_QP_RES_COMPUTE_INF_NORM(ws->res_itref);
+				}
 			itref_qp_norm[0] = ws->res_itref->res_max[0];
 			itref_qp_norm[1] = ws->res_itref->res_max[1];
 			itref_qp_norm[2] = ws->res_itref->res_max[2];
@@ -1984,6 +2012,12 @@ void DENSE_QP_IPM_DELTA_STEP(int kk, struct DENSE_QP *qp, struct DENSE_QP_SOL *q
 					(itref_qp_norm[3]<1e0*arg->res_m_max | itref_qp_norm[3]<1e-3*ws->res->res_max[3]) )
 				{
 				break;
+				}
+
+			if(arg->res_lin_red!=0 & itref0==0)
+				{
+				// the refinement step needs the full residual
+				DENSE_QP_RES_COMPUTE_LIN(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_ws);
 				}
 
 			SOLVE_KKT_STEP_DENSE_QP(ws->qp_itref, ws->sol_itref, arg, ws);
@@ -2220,15 +2254,22 @@ void DENSE_QP_IPM_DELTA_STEP(int kk, struct DENSE_QP *qp, struct DENSE_QP_SOL *q
 		if(arg->itref_corr_max>0)
 			{
 
-			DENSE_QP_RES_COMPUTE_LIN(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_ws);
-			//if(ws->mask_constr)
-			//	{
-			//	// mask out disregarded constraints
-			//	//VECMUL(2*ns, qp->d_mask, 2*nb+2*ng, ws->res_itref->res_g, nv, ws->res_itref->res_g, nv);
-			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_d, 0, ws->res_itref->res_d, 0);
-			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_m, 0, ws->res_itref->res_m, 0);
-			//	}
-			DENSE_QP_RES_COMPUTE_INF_NORM(ws->res_itref);
+			if(arg->res_lin_red)
+				{
+				DENSE_QP_RES_COMPUTE_LIN_RED(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_ws);
+				}
+			else
+				{
+				DENSE_QP_RES_COMPUTE_LIN(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_ws);
+				//if(ws->mask_constr)
+				//	{
+				//	// mask out disregarded constraints
+				//	//VECMUL(2*ns, qp->d_mask, 2*nb+2*ng, ws->res_itref->res_g, nv, ws->res_itref->res_g, nv);
+				//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_d, 0, ws->res_itref->res_d, 0);
+				//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_m, 0, ws->res_itref->res_m, 0);
+				//	}
+				DENSE_QP_RES_COMPUTE_INF_NORM(ws->res_itref);
+				}
 			itref_qp_norm[0] = ws->res_itref->res_max[0];
 			itref_qp_norm[1] = ws->res_itref->res_max[1];
 			itref_qp_norm[2] = ws->res_itref->res_max[2];
@@ -2255,6 +2296,12 @@ void DENSE_QP_IPM_DELTA_STEP(int kk, struct DENSE_QP *qp, struct DENSE_QP_SOL *q
 						(itref_qp_norm[3]<1e0*arg->res_m_max | itref_qp_norm[3]<1e-3*ws->res->res_max[3]) )
 					{
 					break;
+					}
+
+				if(arg->res_lin_red!=0 & itref1==0)
+					{
+					// the refinement step needs the full residual
+					DENSE_QP_RES_COMPUTE_LIN(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_ws);
 					}
 
 				SOLVE_KKT_STEP_DENSE_QP(ws->qp_itref, ws->sol_itref, arg, ws);

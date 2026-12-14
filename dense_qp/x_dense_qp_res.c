@@ -614,6 +614,106 @@ void DENSE_QP_RES_COMPUTE_LIN(struct DENSE_QP *qp, struct DENSE_QP_SOL *qp_sol, 
 
 
 
+void DENSE_QP_RES_COMPUTE_LIN_RED(struct DENSE_QP *qp, struct DENSE_QP_SOL *qp_sol, struct DENSE_QP_SOL *qp_step, struct DENSE_QP_RES *res, struct DENSE_QP_RES_WS *ws)
+	{
+
+	int ii, idx;
+
+	int nv = qp->dim->nv;
+	int ne = qp->dim->ne;
+	int nb = qp->dim->nb;
+	int ng = qp->dim->ng;
+	int ns = qp->dim->ns;
+
+	int nvt = nv+2*ns;
+	int nct = 2*nb+2*ng+2*ns;
+
+	struct STRMAT *Hg = qp->Hv;
+	struct STRMAT *A = qp->A;
+	struct STRMAT *Ct = qp->Ct;
+	struct STRVEC *gz = qp->gz;
+	struct STRVEC *b = qp->b;
+	struct STRVEC *d_mask = qp->d_mask;
+	int *idxb = qp->idxb;
+	struct STRVEC *Z = qp->Z;
+	int *idxs_rev = qp->idxs_rev;
+
+	struct STRVEC *v = qp_step->v;
+	struct STRVEC *pi = qp_step->pi;
+	struct STRVEC *lam = qp_step->lam;
+
+	struct STRVEC *res_g = res->res_g;
+	struct STRVEC *res_b = res->res_b;
+
+	struct STRVEC *tmp_nbg = ws->tmp_nbg;
+	struct STRVEC *tmp_lam_mask = ws->tmp_lam_mask;
+
+	int mask_constr = 0;
+	if(ws->valid_nc_mask==1)
+		{
+		mask_constr = ws->mask_constr;
+		}
+	else
+		{
+		for(ii=0; ii<nct; ii++)
+			if(d_mask->pa[ii]==0.0)
+				mask_constr = 1; // at least one masked constraint
+		// do not store these in ws, to guard against changes in d_mask
+		}
+
+	// res g
+	SYMV_L(nv, 1.0, Hg, 0, 0, v, 0, 1.0, gz, 0, res_g, 0);
+
+	if(mask_constr)
+		VECMUL(nct, lam, 0, d_mask, 0, tmp_lam_mask, 0);
+	else
+		VECCP(nct, lam, 0, tmp_lam_mask, 0);
+
+	if(nb+ng>0)
+		{
+		AXPY(nb+ng, -1.0, tmp_lam_mask, 0, tmp_lam_mask, nb+ng, tmp_nbg+0, 0);
+		// box
+		if(nb>0)
+			{
+			VECAD_SP(nb, 1.0, tmp_nbg+0, 0, idxb, res_g, 0);
+			}
+		// general
+		if(ng>0)
+			{
+			GEMV_N(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 1.0, res_g, 0, res_g, 0);
+			}
+		}
+	if(ns>0)
+		{
+		// res_g
+		GEMV_DIAG(2*ns, 1.0, Z, 0, v, nv, 1.0, gz, nv, res_g, nv);
+		AXPY(2*ns, -1.0, tmp_lam_mask, 2*nb+2*ng, res_g, nv, res_g, nv);
+		for(ii=0; ii<nb+ng; ii++)
+			{
+			idx = idxs_rev[ii];
+			if(idx!=-1)
+				{
+				BLASFEO_VECEL(res_g, nv+idx) -= BLASFEO_VECEL(tmp_lam_mask, ii);
+				BLASFEO_VECEL(res_g, nv+ns+idx) -= BLASFEO_VECEL(tmp_lam_mask, nb+ng+ii);
+				}
+			}
+		}
+
+	// res b, res g
+	if(ne>0)
+		GEMV_NT(ne, nv, -1.0, -1.0, A, 0, 0, v, 0, pi, 0, 1.0, 1.0, b, 0, res_g, 0, res_b, 0, res_g, 0);
+
+	VECNRM_INF(nvt, res_g, 0, res->res_max+0);
+	VECNRM_INF(ne, res_b, 0, res->res_max+1);
+	res->res_max[2] = 0.0;
+	res->res_max[3] = 0.0;
+
+	return;
+
+	}
+
+
+
 void DENSE_QP_RES_COMPUTE_INF_NORM(struct DENSE_QP_RES *res)
 	{
 

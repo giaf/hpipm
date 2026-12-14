@@ -102,6 +102,7 @@
 #define OCP_QP_RES_COMPUTE_MU d_ocp_qp_res_compute_mu
 #define OCP_QP_RES_COMPUTE_INF_NORM d_ocp_qp_res_compute_inf_norm
 #define OCP_QP_RES_COMPUTE_LIN d_ocp_qp_res_compute_lin
+#define OCP_QP_RES_COMPUTE_LIN_RED d_ocp_qp_res_compute_lin_red
 #define OCP_QP_RES_CREATE d_ocp_qp_res_create
 #define OCP_QP_RES_MEMSIZE d_ocp_qp_res_memsize
 #define OCP_QP_RES_WS_CREATE d_ocp_qp_res_ws_create
@@ -184,6 +185,7 @@
 #define OCP_QP_IPM_ARG_SET_T_LAM_MIN d_ocp_qp_ipm_arg_set_t_lam_min
 #define OCP_QP_IPM_ARG_SET_T0_INIT d_ocp_qp_ipm_arg_set_t0_init
 #define OCP_QP_IPM_ARG_SET_UPDATE_FACT_EXIT d_ocp_qp_ipm_arg_set_update_fact_exit
+#define OCP_QP_IPM_ARG_SET_RES_LIN_RED d_ocp_qp_ipm_arg_set_res_lin_red
 #define OCP_QP_IPM_ARG_GET d_ocp_qp_ipm_arg_get
 #define OCP_QP_IPM_ARG_GET_LAM0_MIN d_ocp_qp_ipm_arg_get_lam0_min
 #define OCP_QP_IPM_ARG_GET_T0_MIN d_ocp_qp_ipm_arg_get_t0_min

@@ -65,6 +65,7 @@
 #define DENSE_QP_SOL s_dense_qp_sol
 #define DOT blasfeo_sdot
 #define GEMV_DIAG blasfeo_sgemv_d
+#define GEMV_N blasfeo_sgemv_n
 #define GEMV_NT blasfeo_sgemv_nt
 #define REAL float
 #define SIZE_STRVEC blasfeo_memsize_svec
@@ -90,6 +91,7 @@
 #define DENSE_QP_RES_COMPUTE s_dense_qp_res_compute
 #define DENSE_QP_RES_COMPUTE_MU s_dense_qp_res_compute_mu
 #define DENSE_QP_RES_COMPUTE_LIN s_dense_qp_res_compute_lin
+#define DENSE_QP_RES_COMPUTE_LIN_RED s_dense_qp_res_compute_lin_red
 #define DENSE_QP_RES_COMPUTE_INF_NORM s_dense_qp_res_compute_inf_norm
 #define DENSE_QP_RES_GET_ALL s_dense_qp_res_get_all
 

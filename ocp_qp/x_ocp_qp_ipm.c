@@ -258,6 +258,8 @@ void OCP_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct OCP_QP_IPM_ARG *arg
 	OCP_QP_IPM_ARG_SET_T_LAM_MIN(&t_lam_min, arg);
 	OCP_QP_IPM_ARG_SET_T0_INIT(&t0_init, arg);
 	OCP_QP_IPM_ARG_SET_UPDATE_FACT_EXIT(&update_fact_exit, arg);
+	int res_lin_red = 0;
+	OCP_QP_IPM_ARG_SET_RES_LIN_RED(&res_lin_red, arg);
 	arg->mode = mode;
 
 	return;
@@ -387,6 +389,10 @@ void OCP_QP_IPM_ARG_SET(char *field, void *value, struct OCP_QP_IPM_ARG *arg)
 	else if(hpipm_strcmp(field, "update_fact_exit"))
 		{
 		OCP_QP_IPM_ARG_SET_UPDATE_FACT_EXIT(value, arg);
+		}
+	else if(hpipm_strcmp(field, "res_lin_red"))
+		{
+		OCP_QP_IPM_ARG_SET_RES_LIN_RED(value, arg);
 		}
 	else
 		{
@@ -642,6 +648,14 @@ void OCP_QP_IPM_ARG_SET_UPDATE_FACT_EXIT(int *value, struct OCP_QP_IPM_ARG *arg)
 
 
 
+void OCP_QP_IPM_ARG_SET_RES_LIN_RED(int *res_lin_red, struct OCP_QP_IPM_ARG *arg)
+	{
+	arg->res_lin_red = *res_lin_red;
+	return;
+	}
+
+
+
 void OCP_QP_IPM_ARG_GET(char *field, struct OCP_QP_IPM_ARG *arg, void *value)
 	{
 	if(hpipm_strcmp(field, "lam0_min"))
@@ -714,6 +728,7 @@ void OCP_QP_IPM_ARG_DEEPCOPY(struct OCP_QP_IPM_ARG *arg_s, struct OCP_QP_IPM_ARG
 	arg_d->var_init_scheme = arg_s->var_init_scheme;
 	arg_d->t_lam_min = arg_s->t_lam_min;
 	arg_d->update_fact_exit = arg_s->update_fact_exit;
+	arg_d->res_lin_red = arg_s->res_lin_red;
 	arg_d->mode = arg_s->mode;
 	// TODO keep updated !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 	return;
@@ -2418,16 +2433,23 @@ void OCP_QP_IPM_DELTA_STEP(int kk, struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol,
 			}
 
 		// compute res of linear system
-		OCP_QP_RES_COMPUTE_LIN(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_workspace);
-		//if(ws->mask_constr)
-		//	{
-		//	// mask out disregarded constraints
-		//	//for(ii=0; ii<=N; ii++)
-		//	//	VECMUL(2*ns[ii], qp->d_mask+ii, 2*nb[ii]+2*ng[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii]);
-		//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_d, 0, ws->res_itref->res_d, 0);
-		//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_m, 0, ws->res_itref->res_m, 0);
-		//	}
-		OCP_QP_RES_COMPUTE_INF_NORM(ws->res_itref);
+		if(arg->res_lin_red)
+			{
+			OCP_QP_RES_COMPUTE_LIN_RED(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_workspace);
+			}
+		else
+			{
+			OCP_QP_RES_COMPUTE_LIN(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_workspace);
+			//if(ws->mask_constr)
+			//	{
+			//	// mask out disregarded constraints
+			//	//for(ii=0; ii<=N; ii++)
+			//	//	VECMUL(2*ns[ii], qp->d_mask+ii, 2*nb[ii]+2*ng[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii]);
+			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_d, 0, ws->res_itref->res_d, 0);
+			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_m, 0, ws->res_itref->res_m, 0);
+			//	}
+			OCP_QP_RES_COMPUTE_INF_NORM(ws->res_itref);
+			}
 		itref_qp_norm[0] = ws->res_itref->res_max[0];
 		itref_qp_norm[1] = ws->res_itref->res_max[1];
 		itref_qp_norm[2] = ws->res_itref->res_max[2];
@@ -2501,16 +2523,23 @@ void OCP_QP_IPM_DELTA_STEP(int kk, struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol,
 		{
 		if (!(ws->lq_fact == 1 & force_lq == 0)) // skip residual evaluation in case LQ-fallback is active but not triggered.
 			{
-			OCP_QP_RES_COMPUTE_LIN(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_workspace);
-			//if(ws->mask_constr)
-			//	{
-			//	// mask out disregarded constraints
-			//	//for(ii=0; ii<=N; ii++)
-			//	//	VECMUL(2*ns[ii], qp->d_mask+ii, 2*nb[ii]+2*ng[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii]);
-			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_d, 0, ws->res_itref->res_d, 0);
-			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_m, 0, ws->res_itref->res_m, 0);
-			//	}
-			OCP_QP_RES_COMPUTE_INF_NORM(ws->res_itref);
+			if(arg->res_lin_red)
+				{
+				OCP_QP_RES_COMPUTE_LIN_RED(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_workspace);
+				}
+			else
+				{
+				OCP_QP_RES_COMPUTE_LIN(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_workspace);
+				//if(ws->mask_constr)
+				//	{
+				//	// mask out disregarded constraints
+				//	//for(ii=0; ii<=N; ii++)
+				//	//	VECMUL(2*ns[ii], qp->d_mask+ii, 2*nb[ii]+2*ng[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii]);
+				//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_d, 0, ws->res_itref->res_d, 0);
+				//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_m, 0, ws->res_itref->res_m, 0);
+				//	}
+				OCP_QP_RES_COMPUTE_INF_NORM(ws->res_itref);
+				}
 			itref_qp_norm[0] = ws->res_itref->res_max[0];
 			itref_qp_norm[1] = ws->res_itref->res_max[1];
 			itref_qp_norm[2] = ws->res_itref->res_max[2];
@@ -2539,6 +2568,12 @@ void OCP_QP_IPM_DELTA_STEP(int kk, struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol,
 					(itref_qp_norm[3]<1e0*arg->res_m_max | itref_qp_norm[3]<1e-3*ws->res->res_max[3]) )
 				{
 				break;
+				}
+
+			if(arg->res_lin_red!=0 & itref0==0)
+				{
+				// the refinement step needs the full residual
+				OCP_QP_RES_COMPUTE_LIN(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_workspace);
 				}
 
 			ws->use_Pb = 0;
@@ -2768,16 +2803,23 @@ void OCP_QP_IPM_DELTA_STEP(int kk, struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol,
 		if(arg->itref_corr_max>0)
 			{
 
-			OCP_QP_RES_COMPUTE_LIN(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_workspace);
-			//if(ws->mask_constr)
-			//	{
-			//	// mask out disregarded constraints
-			//	//for(ii=0; ii<=N; ii++)
-			//	//	VECMUL(2*ns[ii], qp->d_mask+ii, 2*nb[ii]+2*ng[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii]);
-			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_d, 0, ws->res_itref->res_d, 0);
-			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_m, 0, ws->res_itref->res_m, 0);
-			//	}
-			OCP_QP_RES_COMPUTE_INF_NORM(ws->res_itref);
+			if(arg->res_lin_red)
+				{
+				OCP_QP_RES_COMPUTE_LIN_RED(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_workspace);
+				}
+			else
+				{
+				OCP_QP_RES_COMPUTE_LIN(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_workspace);
+				//if(ws->mask_constr)
+				//	{
+				//	// mask out disregarded constraints
+				//	//for(ii=0; ii<=N; ii++)
+				//	//	VECMUL(2*ns[ii], qp->d_mask+ii, 2*nb[ii]+2*ng[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii]);
+				//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_d, 0, ws->res_itref->res_d, 0);
+				//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_m, 0, ws->res_itref->res_m, 0);
+				//	}
+				OCP_QP_RES_COMPUTE_INF_NORM(ws->res_itref);
+				}
 			itref_qp_norm[0] = ws->res_itref->res_max[0];
 			itref_qp_norm[1] = ws->res_itref->res_max[1];
 			itref_qp_norm[2] = ws->res_itref->res_max[2];
@@ -2804,6 +2846,12 @@ void OCP_QP_IPM_DELTA_STEP(int kk, struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol,
 						(itref_qp_norm[3]<1e0*arg->res_m_max | itref_qp_norm[3]<1e-3*ws->res->res_max[3]) )
 					{
 					break;
+					}
+
+				if(arg->res_lin_red!=0 & itref1==0)
+					{
+					// the refinement step needs the full residual
+					OCP_QP_RES_COMPUTE_LIN(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_workspace);
 					}
 
 				ws->use_Pb = 0;

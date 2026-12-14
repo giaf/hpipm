@@ -97,6 +97,8 @@ void d_dense_qp_res_compute(struct d_dense_qp *qp, struct d_dense_qp_sol *qp_sol
 void d_dense_qp_res_compute_mu(struct d_dense_qp *qp, struct d_dense_qp_sol *qp_sol, struct d_dense_qp_res *res, struct d_dense_qp_res_ws *ws);
 //
 void d_dense_qp_res_compute_lin(struct d_dense_qp *qp, struct d_dense_qp_sol *qp_sol, struct d_dense_qp_sol *qp_step, struct d_dense_qp_res *res, struct d_dense_qp_res_ws *ws);
+// only res_g and res_b; res_max[2] and res_max[3] are set to zero
+void d_dense_qp_res_compute_lin_red(struct d_dense_qp *qp, struct d_dense_qp_sol *qp_sol, struct d_dense_qp_sol *qp_step, struct d_dense_qp_res *res, struct d_dense_qp_res_ws *ws);
 //
 void d_dense_qp_res_compute_inf_norm(struct d_dense_qp_res *res);
 //
