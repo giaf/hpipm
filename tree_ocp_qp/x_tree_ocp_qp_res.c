@@ -549,7 +549,7 @@ void TREE_OCP_QP_RES_COMPUTE(struct TREE_OCP_QP *qp, struct TREE_OCP_QP_SOL *qp_
 		if(nbg0>0)
 			{
 			for(jj=0; jj<nbg0; jj++)
-				ptr_tmp0[jj] = ptr_lam[nbg0+jj] - ptr_lam[jj];
+				ptr_tmp0[jj] = ptr_lamm[nbg0+jj] - ptr_lamm[jj];
 			for(jj=0; jj<2*nbg0; jj++)
 				ptr_rd[jj] = ptr_t[jj] + ptr_d[jj];
 			// box
@@ -599,7 +599,7 @@ void TREE_OCP_QP_RES_COMPUTE(struct TREE_OCP_QP *qp, struct TREE_OCP_QP_SOL *qp_
 				}
 			}
 
-		*dual_gap -= DOT(nc0, d+ii, 0, lam+ii, 0);
+		*dual_gap -= DOT(nc0, d+ii, 0, tmp_lam_mask, 0);
 
 		// work on kids
 		nkids = (ttree->root+ii)->nkids;
