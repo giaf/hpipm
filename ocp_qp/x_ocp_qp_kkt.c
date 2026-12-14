@@ -2192,6 +2192,8 @@ main_loop:
 void OCP_QP_FACT_LQ_SOLVE_KKT_STEP(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP_QP_IPM_ARG *arg, struct OCP_QP_IPM_WS *ws)
 	{
 
+	ws->npd_reg_hess = 0;
+
 	if(!arg->square_root_alg || ws->npd_hess)
 		{
 		int bkp_square_root_alg = arg->square_root_alg;

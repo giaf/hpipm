@@ -1275,6 +1275,8 @@ void DENSE_QP_IPM_WS_CREATE(struct DENSE_QP_DIM *dim, struct DENSE_QP_IPM_ARG *a
 	workspace->lq_fact = arg->lq_fact;
 
 	//
+	workspace->npd_reg_hess = 0;
+
 	workspace->memsize = memsize; //DENSE_QP_IPM_WS_MEMSIZE(dim, arg);
 
 
