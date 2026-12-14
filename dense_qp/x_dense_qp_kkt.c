@@ -1995,6 +1995,8 @@ printf("\nA_LQ * A_Q - A max err %e\n", max_err);
 void DENSE_QP_FACT_LQ_SOLVE_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_SOL *qp_sol, struct DENSE_QP_IPM_ARG *arg, struct DENSE_QP_IPM_WS *ws)
 	{
 
+	ws->npd_reg_hess = 0;
+
 	if(ws->npd_hess)
 		{
 		DENSE_QP_FACT_SOLVE_KKT_STEP(qp, qp_sol, arg, ws);
