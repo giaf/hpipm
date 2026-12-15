@@ -251,7 +251,7 @@ void OCP_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct OCP_QP_IPM_ARG *arg
 	arg->abs_form = abs_form;
 	OCP_QP_IPM_ARG_SET_COMP_DUAL_SOL_EQ(&comp_dual_sol_eq, arg);
 	OCP_QP_IPM_ARG_SET_COMP_RES_PRED(&comp_res_pred, arg);
-	OCP_QP_IPM_ARG_SET_COMP_RES_EXIT(&comp_res_pred, arg);
+	OCP_QP_IPM_ARG_SET_COMP_RES_EXIT(&comp_res_exit, arg);
 	OCP_QP_IPM_ARG_SET_SPLIT_STEP(&split_step, arg);
 	OCP_QP_IPM_ARG_SET_M_SAFE(&m_safe, arg);
 	OCP_QP_IPM_ARG_SET_VAR_INIT_SCHEME(&var_init_scheme, arg);

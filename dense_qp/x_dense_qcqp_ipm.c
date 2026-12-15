@@ -274,7 +274,7 @@ void DENSE_QCQP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct DENSE_QCQP_IPM_
 	DENSE_QCQP_IPM_ARG_SET_WARM_START(&warm_start, arg);
 	arg->abs_form = abs_form;
 	DENSE_QCQP_IPM_ARG_SET_COMP_RES_PRED(&comp_res_pred, arg);
-	DENSE_QCQP_IPM_ARG_SET_COMP_RES_EXIT(&comp_res_pred, arg);
+	DENSE_QCQP_IPM_ARG_SET_COMP_RES_EXIT(&comp_res_exit, arg);
 	DENSE_QCQP_IPM_ARG_SET_SPLIT_STEP(&split_step, arg);
 	DENSE_QCQP_IPM_ARG_SET_M_SAFE(&m_safe, arg);
 	DENSE_QCQP_IPM_ARG_SET_T_LAM_MIN(&t_lam_min, arg);
