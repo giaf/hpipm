@@ -58,7 +58,9 @@
 #define CREATE_STRVEC blasfeo_create_svec
 #define DOT blasfeo_sdot
 #define GEMV_DIAG blasfeo_sgemv_d
+#define GEMV_N blasfeo_sgemv_n
 #define GEMV_NT blasfeo_sgemv_nt
+#define GEMV_T blasfeo_sgemv_t
 #define UNPACK_VEC blasfeo_unpack_svec
 #define TREE_OCP_QP_DIM s_tree_ocp_qp_dim
 #define TREE_OCP_QP_RES s_tree_ocp_qp_res
@@ -89,6 +91,8 @@
 #define TREE_OCP_QP_RES_COMPUTE s_tree_ocp_qp_res_compute
 #define TREE_OCP_QP_RES_COMPUTE_INF_NORM s_tree_ocp_qp_res_compute_inf_norm
 #define TREE_OCP_QP_RES_COMPUTE_LIN s_tree_ocp_qp_res_compute_lin
+#define TREE_OCP_QP_RES_COMPUTE_LIN_GB s_tree_ocp_qp_res_compute_lin_gb
+#define TREE_OCP_QP_RES_COMPUTE_LIN_DM s_tree_ocp_qp_res_compute_lin_dm
 
 
 
