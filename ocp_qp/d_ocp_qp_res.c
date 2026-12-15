@@ -59,7 +59,9 @@
 #define CREATE_STRVEC blasfeo_create_dvec
 #define DOT blasfeo_ddot
 #define GEMV_DIAG blasfeo_dgemv_d
+#define GEMV_N blasfeo_dgemv_n
 #define GEMV_NT blasfeo_dgemv_nt
+#define GEMV_T blasfeo_dgemv_t
 #define OCP_QP d_ocp_qp
 #define OCP_QP_DIM d_ocp_qp_dim
 #define OCP_QP_RES d_ocp_qp_res
@@ -91,6 +93,8 @@
 #define OCP_QP_RES_COMPUTE d_ocp_qp_res_compute
 #define OCP_QP_RES_COMPUTE_MU d_ocp_qp_res_compute_mu
 #define OCP_QP_RES_COMPUTE_LIN d_ocp_qp_res_compute_lin
+#define OCP_QP_RES_COMPUTE_LIN_GB d_ocp_qp_res_compute_lin_gb
+#define OCP_QP_RES_COMPUTE_LIN_DM d_ocp_qp_res_compute_lin_dm
 #define OCP_QP_RES_COMPUTE_INF_NORM d_ocp_qp_res_compute_inf_norm
 #define OCP_QP_RES_GET_ALL d_ocp_qp_res_get_all
 #define OCP_QP_RES_GET_MAX_RES_STAT d_ocp_qp_res_get_max_res_stat
