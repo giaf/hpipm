@@ -1,0 +1,42 @@
+name: Linux Octave Build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  linux-amd64-octave-build:
+    runs-on: ubuntu-22.04
+    env:
+      HPIPM_MAIN_FOLDER: ${{ github.workspace }}
+      BLASFEO_MAIN_FOLDER: ${{ github.workspace }}/blasfeo
+      OCTAVE_PATH: $OCTAVE_PATH:${{ github.workspace }}/interfaces/matlab_octave
+      DATA_FOLDER: ${DATA_FOLDER:-"$(pwd)"}
+      LD_LIBRARY_PATH: $LD_LIBRARY_PATH:${{ github.workspace }}/lib:${{ github.workspace }}/blasfeo/lib
+      ENV_RUN: true
+      TRAVIS_RUN: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y octave liboctave-dev bc
+      - name: Build BLASFEO
+        run: |
+          git clone https://github.com/giaf/blasfeo
+          make -C ${{ github.workspace }}/blasfeo shared_library TARGET=X64_INTEL_HASWELL LA=HIGH_PERFORMANCE -j 4
+      - name: Build HPIPM (Octave interface) and run examples
+        run: |
+          make shared_library TARGET=AVX BLASFEO_PATH=${{ github.workspace }}/blasfeo -j 4
+          echo "HPIPM_MAIN_FOLDER=${HPIPM_MAIN_FOLDER}"
+          echo "BLASFEO_MAIN_FOLDER=${BLASFEO_MAIN_FOLDER}"
+          echo "OCTAVE_PATH=${OCTAVE_PATH}"
+          echo "DATA_FOLDER=${DATA_FOLDER}"
+          echo "LD_LIBRARY_PATH=${LD_LIBRARY_PATH}"
+          echo "ENV_RUN=${ENV_RUN}"
+          make -C interfaces/matlab_octave all -j 4
+          make -C examples/matlab_octave example_getting_started
+          make -C examples/matlab_octave example_from_qp_data_c
+          make -C examples/matlab_octave example_mass_spring_qp
+          make -C examples/matlab_octave example_mass_spring_qcqp
+          make -C examples/matlab_octave example_getting_started_dense_qp

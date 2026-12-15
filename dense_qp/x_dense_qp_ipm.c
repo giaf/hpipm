@@ -1256,6 +1256,7 @@ void DENSE_QP_IPM_WS_CREATE(struct DENSE_QP_DIM *dim, struct DENSE_QP_IPM_ARG *a
 	workspace->dreg_last = 0.0;
 	workspace->npd_hess = 0;
 	workspace->last_lq_fact = 0;
+	workspace->ne_bkp = dim->ne;
 
 	// cache stuff
 	workspace->lq_fact = arg->lq_fact;
