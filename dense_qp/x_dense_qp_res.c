@@ -396,6 +396,9 @@ void DENSE_QP_RES_COMPUTE(struct DENSE_QP *qp, struct DENSE_QP_SOL *qp_sol, stru
 	res->res_mu = mu*nc_mask_inv;
 	res->res_mu_sum = mu;
 
+	// infinity norm of residuals
+	DENSE_QP_RES_COMPUTE_INF_NORM(res);
+
 	return;
 
 	}
@@ -607,6 +610,9 @@ void DENSE_QP_RES_COMPUTE_LIN(struct DENSE_QP *qp, struct DENSE_QP_SOL *qp_sol, 
 	VECMULACC(nct, lam, 0, T, 0, res_m, 0);
 	if(mask_constr)
 		VECMUL(nct, d_mask, 0, res_m, 0, res_m, 0);
+
+	// infinity norm of residuals
+	DENSE_QP_RES_COMPUTE_INF_NORM(res);
 
 	return;
 

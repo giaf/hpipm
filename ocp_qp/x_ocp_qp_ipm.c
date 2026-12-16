@@ -2435,7 +2435,6 @@ void OCP_QP_IPM_DELTA_STEP(int kk, struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol,
 		//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_d, 0, ws->res_itref->res_d, 0);
 		//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_m, 0, ws->res_itref->res_m, 0);
 		//	}
-		OCP_QP_RES_COMPUTE_INF_NORM(ws->res_itref);
 		itref_qp_norm[0] = ws->res_itref->res_max[0];
 		itref_qp_norm[1] = ws->res_itref->res_max[1];
 		itref_qp_norm[2] = ws->res_itref->res_max[2];
@@ -2518,7 +2517,6 @@ void OCP_QP_IPM_DELTA_STEP(int kk, struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol,
 			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_d, 0, ws->res_itref->res_d, 0);
 			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_m, 0, ws->res_itref->res_m, 0);
 			//	}
-			OCP_QP_RES_COMPUTE_INF_NORM(ws->res_itref);
 			itref_qp_norm[0] = ws->res_itref->res_max[0];
 			itref_qp_norm[1] = ws->res_itref->res_max[1];
 			itref_qp_norm[2] = ws->res_itref->res_max[2];
@@ -2584,7 +2582,6 @@ void OCP_QP_IPM_DELTA_STEP(int kk, struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol,
 			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_d, 0, ws->res_itref->res_d, 0);
 			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_m, 0, ws->res_itref->res_m, 0);
 			//	}
-			OCP_QP_RES_COMPUTE_INF_NORM(ws->res_itref);
 			itref_qp_norm[0] = ws->res_itref->res_max[0];
 			itref_qp_norm[1] = ws->res_itref->res_max[1];
 			itref_qp_norm[2] = ws->res_itref->res_max[2];
@@ -2791,7 +2788,6 @@ void OCP_QP_IPM_DELTA_STEP(int kk, struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol,
 			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_d, 0, ws->res_itref->res_d, 0);
 			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_m, 0, ws->res_itref->res_m, 0);
 			//	}
-			OCP_QP_RES_COMPUTE_INF_NORM(ws->res_itref);
 			itref_qp_norm[0] = ws->res_itref->res_max[0];
 			itref_qp_norm[1] = ws->res_itref->res_max[1];
 			itref_qp_norm[2] = ws->res_itref->res_max[2];
@@ -2856,7 +2852,6 @@ void OCP_QP_IPM_DELTA_STEP(int kk, struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol,
 				//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_d, 0, ws->res_itref->res_d, 0);
 				//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_m, 0, ws->res_itref->res_m, 0);
 				//	}
-				OCP_QP_RES_COMPUTE_INF_NORM(ws->res_itref);
 				itref_qp_norm[0] = ws->res_itref->res_max[0];
 				itref_qp_norm[1] = ws->res_itref->res_max[1];
 				itref_qp_norm[2] = ws->res_itref->res_max[2];
@@ -3332,7 +3327,6 @@ void OCP_QP_IPM_SOLVE(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP_Q
 		if(arg->comp_res_exit)
 			{
 			OCP_QP_RES_COMPUTE(qp, qp_sol, ws->res, ws->res_workspace);
-			OCP_QP_RES_COMPUTE_INF_NORM(ws->res);
 			cws->mu = ws->res->res_mu;
 			if(0<ws->stat_max)
 				{
@@ -3493,7 +3487,6 @@ void OCP_QP_IPM_SOLVE(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP_Q
 			{
 			// compute residuals
 			OCP_QP_RES_COMPUTE(qp, qp_sol, ws->res, ws->res_workspace);
-			OCP_QP_RES_COMPUTE_INF_NORM(ws->res);
 			// save infinity norm of residuals
 			// XXX it is already kk+1
 			if(kk<ws->stat_max)
@@ -3516,7 +3509,6 @@ void OCP_QP_IPM_SOLVE(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP_Q
 	// compute residuals
 	OCP_QP_RES_COMPUTE(qp, qp_sol, ws->res, ws->res_workspace);
 	cws->mu = ws->res->res_mu;
-	OCP_QP_RES_COMPUTE_INF_NORM(ws->res);
 	// save infinity norm of residuals
 	if(0<ws->stat_max)
 		{
@@ -3558,7 +3550,6 @@ void OCP_QP_IPM_SOLVE(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP_Q
 		// compute residuals
 		OCP_QP_RES_COMPUTE(qp, qp_sol, ws->res, ws->res_workspace);
 		cws->mu = ws->res->res_mu;
-		OCP_QP_RES_COMPUTE_INF_NORM(ws->res);
 		// save infinity norm of residuals
 		if(kk+1<ws->stat_max)
 			{
@@ -3733,34 +3724,8 @@ void OCP_QP_IPM_PREDICT(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP
 
 		if(arg->comp_res_exit & arg->comp_dual_sol_eq)
 			{
-			// blasfeo alias for residuals
-			struct STRVEC str_res_g;
-			struct STRVEC str_res_b;
-			struct STRVEC str_res_d;
-			struct STRVEC str_res_m;
-			str_res_g.m = cws->nv;
-			str_res_b.m = cws->ne;
-			str_res_d.m = cws->nc;
-			str_res_m.m = cws->nc;
-			str_res_g.pa = cws->res_g;
-			str_res_b.pa = cws->res_b;
-			str_res_d.pa = cws->res_d;
-			str_res_m.pa = cws->res_m;
-
-			REAL *qp_res_max = ws->res->res_max;
-			qp_res_max[0] = 0;
-			qp_res_max[1] = 0;
-			qp_res_max[2] = 0;
-			qp_res_max[3] = 0;
-
 			// compute residuals
 			OCP_QP_RES_COMPUTE(qp, qp_sol, ws->res, ws->res_workspace);
-
-			// compute infinity norm of residuals
-			VECNRM_INF(cws->nv, &str_res_g, 0, &qp_res_max[0]);
-			VECNRM_INF(cws->ne, &str_res_b, 0, &qp_res_max[1]);
-			VECNRM_INF(cws->nc, &str_res_d, 0, &qp_res_max[2]);
-			VECNRM_INF(cws->nc, &str_res_m, 0, &qp_res_max[3]);
 			}
 
 		return;
@@ -3781,36 +3746,10 @@ void OCP_QP_IPM_PREDICT(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP
 
 	// TODO ?
 
-	// blasfeo alias for residuals
-	struct STRVEC str_res_g;
-	struct STRVEC str_res_b;
-	struct STRVEC str_res_d;
-	struct STRVEC str_res_m;
-	str_res_g.m = cws->nv;
-	str_res_b.m = cws->ne;
-	str_res_d.m = cws->nc;
-	str_res_m.m = cws->nc;
-	str_res_g.pa = cws->res_g;
-	str_res_b.pa = cws->res_b;
-	str_res_d.pa = cws->res_d;
-	str_res_m.pa = cws->res_m;
-
-	REAL *qp_res_max = ws->res->res_max;
-	qp_res_max[0] = 0;
-	qp_res_max[1] = 0;
-	qp_res_max[2] = 0;
-	qp_res_max[3] = 0;
-
 	// TODO robust formulation !!!!!
 
 	// compute residuals
 	OCP_QP_RES_COMPUTE(qp, qp_sol, ws->res, ws->res_workspace);
-
-	// compute infinity norm of residuals
-	VECNRM_INF(cws->nv, &str_res_g, 0, &qp_res_max[0]);
-	VECNRM_INF(cws->ne, &str_res_b, 0, &qp_res_max[1]);
-	VECNRM_INF(cws->nc, &str_res_d, 0, &qp_res_max[2]);
-	VECNRM_INF(cws->nc, &str_res_m, 0, &qp_res_max[3]);
 
 //printf("\npredict\t%e\t%e\t%e\t%e\n", qp_res_max[0], qp_res_max[1], qp_res_max[2], qp_res_max[3]);
 
@@ -3829,12 +3768,6 @@ void OCP_QP_IPM_PREDICT(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP
 		{
 		// compute residuals in exit
 		OCP_QP_RES_COMPUTE(qp, qp_sol, ws->res, ws->res_workspace);
-
-		// compute infinity norm of residuals
-		VECNRM_INF(cws->nv, &str_res_g, 0, &qp_res_max[0]);
-		VECNRM_INF(cws->ne, &str_res_b, 0, &qp_res_max[1]);
-		VECNRM_INF(cws->nc, &str_res_d, 0, &qp_res_max[2]);
-		VECNRM_INF(cws->nc, &str_res_m, 0, &qp_res_max[3]);
 		}
 
 //printf("\npredict\t%e\t%e\t%e\t%e\n", qp_res_max[0], qp_res_max[1], qp_res_max[2], qp_res_max[3]);

@@ -526,6 +526,9 @@ void OCP_QP_RES_COMPUTE(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct OCP
 	res->res_mu = mu*nc_mask_inv;
 	res->res_mu_sum = mu;
 
+	// infinity norm of residuals
+	OCP_QP_RES_COMPUTE_INF_NORM(res);
+
 	return;
 
 	}
@@ -735,6 +738,9 @@ void OCP_QP_RES_COMPUTE_LIN(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol, struct
 			VECMUL(2*nb0+2*ng0+2*ns0, d_mask+ii, 0, res_m+ii, 0, res_m+ii, 0);
 
 		}
+
+	// infinity norm of residuals
+	OCP_QP_RES_COMPUTE_INF_NORM(res);
 
 	return;
 
