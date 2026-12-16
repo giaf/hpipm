@@ -1298,6 +1298,8 @@ void OCP_QP_IPM_WS_CREATE(struct OCP_QP_DIM *dim, struct OCP_QP_IPM_ARG *arg, st
 	//workspace->square_root_alg = arg->square_root_alg; // XXX don't needed any more since ws won't depend on it
 	workspace->lq_fact = arg->lq_fact;
 
+	workspace->npd_reg_hess = 0;
+
 	workspace->memsize = memsize; //OCP_QP_IPM_WS_MEMSIZE(dim, arg);
 
 
