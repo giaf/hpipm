@@ -233,7 +233,7 @@ void TREE_OCP_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct TREE_OCP_QP_IP
 	arg->abs_form = abs_form;
 	TREE_OCP_QP_IPM_ARG_SET_COMP_DUAL_SOL_EQ(&comp_dual_sol_eq, arg);
 //	TREE_OCP_QP_IPM_ARG_SET_COMP_RES_PRED(&comp_res_pred, arg);
-	TREE_OCP_QP_IPM_ARG_SET_COMP_RES_EXIT(&comp_res_pred, arg);
+	TREE_OCP_QP_IPM_ARG_SET_COMP_RES_EXIT(&comp_res_exit, arg);
 	TREE_OCP_QP_IPM_ARG_SET_SPLIT_STEP(&split_step, arg);
 	TREE_OCP_QP_IPM_ARG_SET_M_SAFE(&m_safe, arg);
 //	TREE_OCP_QP_IPM_ARG_SET_VAR_INIT_SCHEME(&var_init_scheme, arg);
