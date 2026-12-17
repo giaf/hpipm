@@ -68,7 +68,7 @@ void DENSE_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct DENSE_QP_IPM_ARG 
 	{
 
 	REAL mu0, alpha_min, res_g, res_b, res_d, res_m, dual_gap, reg_prim, reg_dual, lam_min, t_min, tau_min, lam0_min, t0_min, m_safe;
-	int iter_max, stat_max, pred_corr, cond_pred_corr, mehr_prob, itref_pred_max, itref_corr_max, lq_fact, scale, warm_start, abs_form, comp_res_exit, comp_res_pred, kkt_fact_alg, remove_lin_dep_eq, compute_obj, split_step, t_lam_min, t0_init, update_fact_exit;
+	int iter_max, stat_max, pred_corr, cond_pred_corr, mehr_prob, itref_pred_max, itref_corr_max, kkt_check_mode, lq_fact, scale, warm_start, abs_form, comp_res_exit, comp_res_pred, kkt_fact_alg, remove_lin_dep_eq, compute_obj, split_step, t_lam_min, t0_init, update_fact_exit;
 
 	if(mode==SPEED_ABS)
 		{
@@ -84,8 +84,9 @@ void DENSE_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct DENSE_QP_IPM_ARG 
 		pred_corr = 1;
 		cond_pred_corr = 1;
 		mehr_prob = 1;
-		itref_pred_max = 0;
-		itref_corr_max = 0;
+		itref_pred_max = 0; // not used
+		itref_corr_max = 0; // not used
+		kkt_check_mode = 1; // not used
 		reg_prim = 1e-15;
 		reg_dual = 1e-15;
 		lq_fact = 0;
@@ -124,6 +125,7 @@ void DENSE_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct DENSE_QP_IPM_ARG 
 		mehr_prob = 1;
 		itref_pred_max = 0;
 		itref_corr_max = 0;
+		kkt_check_mode = 1;
 		reg_prim = 1e-15;
 		reg_dual = 1e-15;
 		lq_fact = 0;
@@ -162,6 +164,7 @@ void DENSE_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct DENSE_QP_IPM_ARG 
 		mehr_prob = 1;
 		itref_pred_max = 0;
 		itref_corr_max = 2;
+		kkt_check_mode = 1;
 		reg_prim = 1e-15;
 		reg_dual = 1e-15;
 		lq_fact = 1;
@@ -200,6 +203,7 @@ void DENSE_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct DENSE_QP_IPM_ARG 
 		mehr_prob = 1;
 		itref_pred_max = 0;
 		itref_corr_max = 8;
+		kkt_check_mode = 0;
 		reg_prim = 1e-15;
 		reg_dual = 1e-15;
 		lq_fact = 2;
@@ -267,7 +271,6 @@ void DENSE_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct DENSE_QP_IPM_ARG 
 	DENSE_QP_IPM_ARG_SET_T_LAM_MIN(&t_lam_min, arg);
 	DENSE_QP_IPM_ARG_SET_T0_INIT(&t0_init, arg);
 	DENSE_QP_IPM_ARG_SET_UPDATE_FACT_EXIT(&update_fact_exit, arg);
-	int kkt_check_mode = 1;
 	DENSE_QP_IPM_ARG_SET_KKT_CHECK_MODE(&kkt_check_mode, arg);
 
 	return;

@@ -70,7 +70,7 @@ void OCP_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct OCP_QP_IPM_ARG *arg
 	{
 
 	REAL mu0, alpha_min, res_g_max, res_b_max, res_d_max, res_m_max, dual_gap_max, reg_prim, lam_min, t_min, tau_min, lam0_min, t0_min, m_safe;
-	int iter_max, stat_max, pred_corr, cond_pred_corr, mehr_prob, itref_pred_max, itref_corr_max, lq_fact, warm_start, abs_form, comp_res_exit, comp_res_pred, square_root_alg, comp_dual_sol_eq, split_step, var_init_scheme, t_lam_min, t0_init, update_fact_exit;
+	int iter_max, stat_max, pred_corr, cond_pred_corr, mehr_prob, itref_pred_max, itref_corr_max, lq_fact, warm_start, abs_form, comp_res_exit, comp_res_pred, square_root_alg, comp_dual_sol_eq, split_step, var_init_scheme, t_lam_min, t0_init, update_fact_exit, kkt_check_mode;
 
 	if(mode==SPEED_ABS)
 		{
@@ -88,6 +88,7 @@ void OCP_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct OCP_QP_IPM_ARG *arg
 		mehr_prob = 1;
 		itref_pred_max = 0; // not used
 		itref_corr_max = 0; // not used
+		kkt_check_mode = 1; // not used
 		reg_prim = 1e-15;
 		square_root_alg = 1;
 		lq_fact = 0; // not used
@@ -124,6 +125,7 @@ void OCP_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct OCP_QP_IPM_ARG *arg
 		mehr_prob = 1;
 		itref_pred_max = 0;
 		itref_corr_max = 0;
+		kkt_check_mode = 1;
 		reg_prim = 1e-15;
 		square_root_alg = 1;
 		lq_fact = 0;
@@ -160,6 +162,7 @@ void OCP_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct OCP_QP_IPM_ARG *arg
 		mehr_prob = 1;
 		itref_pred_max = 0;
 		itref_corr_max = 2;
+		kkt_check_mode = 1;
 		reg_prim = 1e-15;
 		square_root_alg = 1;
 		lq_fact = 1;
@@ -196,6 +199,7 @@ void OCP_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct OCP_QP_IPM_ARG *arg
 		mehr_prob = 1;
 		itref_pred_max = 0;
 		itref_corr_max = 8;
+		kkt_check_mode = 0;
 		reg_prim = 1e-15;
 		square_root_alg = 1;
 		lq_fact = 2;
@@ -258,7 +262,6 @@ void OCP_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct OCP_QP_IPM_ARG *arg
 	OCP_QP_IPM_ARG_SET_T_LAM_MIN(&t_lam_min, arg);
 	OCP_QP_IPM_ARG_SET_T0_INIT(&t0_init, arg);
 	OCP_QP_IPM_ARG_SET_UPDATE_FACT_EXIT(&update_fact_exit, arg);
-	int kkt_check_mode = 1;
 	OCP_QP_IPM_ARG_SET_KKT_CHECK_MODE(&kkt_check_mode, arg);
 	arg->mode = mode;
 
