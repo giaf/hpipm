@@ -620,6 +620,203 @@ void DENSE_QP_RES_COMPUTE_LIN(struct DENSE_QP *qp, struct DENSE_QP_SOL *qp_sol, 
 
 
 
+// residuals res_g and res_b of the linear system, and their inf-norms res_max[0] and res_max[1];
+// res_d, res_m, res_max[2] and res_max[3] are left unmodified (see DENSE_QP_RES_COMPUTE_LIN_DM)
+void DENSE_QP_RES_COMPUTE_LIN_GB(struct DENSE_QP *qp, struct DENSE_QP_SOL *qp_sol, struct DENSE_QP_SOL *qp_step, struct DENSE_QP_RES *res, struct DENSE_QP_RES_WS *ws)
+	{
+
+	int ii, idx;
+
+	int nv = qp->dim->nv;
+	int ne = qp->dim->ne;
+	int nb = qp->dim->nb;
+	int ng = qp->dim->ng;
+	int ns = qp->dim->ns;
+
+	int nvt = nv+2*ns;
+	int net = ne;
+	int nct = 2*nb+2*ng+2*ns;
+
+	struct STRMAT *Hg = qp->Hv;
+	struct STRMAT *A = qp->A;
+	struct STRMAT *Ct = qp->Ct;
+	struct STRVEC *gz = qp->gz;
+	struct STRVEC *b = qp->b;
+	struct STRVEC *d_mask = qp->d_mask;
+	int *idxb = qp->idxb;
+	struct STRVEC *Z = qp->Z;
+	int *idxs_rev = qp->idxs_rev;
+
+	struct STRVEC *v = qp_step->v;
+	struct STRVEC *pi = qp_step->pi;
+	struct STRVEC *lam = qp_step->lam;
+
+	struct STRVEC *res_g = res->res_g;
+	struct STRVEC *res_b = res->res_b;
+
+	struct STRVEC *tmp_nbg = ws->tmp_nbg;
+	struct STRVEC *tmp_lam_mask = ws->tmp_lam_mask;
+
+	int mask_constr = 0;
+	if(ws->valid_nc_mask==1)
+		{
+		mask_constr = ws->mask_constr;
+		}
+	else
+		{
+		for(ii=0; ii<nct; ii++)
+			if(d_mask->pa[ii]==0.0)
+				mask_constr = 1; // at least one masked constraint
+		// do not store these in ws, to guard against changes in d_mask
+		}
+
+	// res g
+	SYMV_L(nv, 1.0, Hg, 0, 0, v, 0, 1.0, gz, 0, res_g, 0);
+
+	if(mask_constr)
+		VECMUL(nct, lam, 0, d_mask, 0, tmp_lam_mask, 0);
+	else
+		VECCP(nct, lam, 0, tmp_lam_mask, 0);
+
+	if(nb+ng>0)
+		{
+		AXPY(nb+ng, -1.0, tmp_lam_mask, 0, tmp_lam_mask, nb+ng, tmp_nbg+0, 0);
+		// box
+		if(nb>0)
+			{
+			VECAD_SP(nb, 1.0, tmp_nbg+0, 0, idxb, res_g, 0);
+			}
+		// general
+		if(ng>0)
+			{
+			GEMV_N(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 1.0, res_g, 0, res_g, 0);
+			}
+		}
+	if(ns>0)
+		{
+		GEMV_DIAG(2*ns, 1.0, Z, 0, v, nv, 1.0, gz, nv, res_g, nv);
+		AXPY(2*ns, -1.0, tmp_lam_mask, 2*nb+2*ng, res_g, nv, res_g, nv);
+		for(ii=0; ii<nb+ng; ii++)
+			{
+			idx = idxs_rev[ii];
+			if(idx!=-1)
+				{
+				BLASFEO_VECEL(res_g, nv+idx) -= BLASFEO_VECEL(tmp_lam_mask, ii);
+				BLASFEO_VECEL(res_g, nv+ns+idx) -= BLASFEO_VECEL(tmp_lam_mask, nb+ng+ii);
+				}
+			}
+		}
+
+	// res b, res g
+	if(ne>0)
+		GEMV_NT(ne, nv, -1.0, -1.0, A, 0, 0, v, 0, pi, 0, 1.0, 1.0, b, 0, res_g, 0, res_b, 0, res_g, 0);
+
+	// infinity norm of residuals
+	VECNRM_INF(nvt, res_g, 0, res->res_max+0);
+	VECNRM_INF(net, res_b, 0, res->res_max+1);
+
+	return;
+
+	}
+
+
+
+// residuals res_d and res_m of the linear system, and their inf-norms res_max[2] and res_max[3];
+// res_g, res_b, res_max[0] and res_max[1] are left unmodified (see DENSE_QP_RES_COMPUTE_LIN_GB)
+void DENSE_QP_RES_COMPUTE_LIN_DM(struct DENSE_QP *qp, struct DENSE_QP_SOL *qp_sol, struct DENSE_QP_SOL *qp_step, struct DENSE_QP_RES *res, struct DENSE_QP_RES_WS *ws)
+	{
+
+	int ii, idx;
+
+	int nv = qp->dim->nv;
+	int nb = qp->dim->nb;
+	int ng = qp->dim->ng;
+	int ns = qp->dim->ns;
+
+	int nct = 2*nb+2*ng+2*ns;
+
+	struct STRMAT *Ct = qp->Ct;
+	struct STRVEC *d = qp->d;
+	struct STRVEC *d_mask = qp->d_mask;
+	struct STRVEC *m = qp->m;
+	int *idxb = qp->idxb;
+	int *idxs_rev = qp->idxs_rev;
+
+	struct STRVEC *v = qp_step->v;
+	struct STRVEC *lam = qp_step->lam;
+	struct STRVEC *t = qp_step->t;
+
+	struct STRVEC *Lam = qp_sol->lam;
+	struct STRVEC *T = qp_sol->t;
+
+	struct STRVEC *res_d = res->res_d;
+	struct STRVEC *res_m = res->res_m;
+
+	struct STRVEC *tmp_nbg = ws->tmp_nbg;
+
+	int mask_constr = 0;
+	if(ws->valid_nc_mask==1)
+		{
+		mask_constr = ws->mask_constr;
+		}
+	else
+		{
+		for(ii=0; ii<nct; ii++)
+			if(d_mask->pa[ii]==0.0)
+				mask_constr = 1; // at least one masked constraint
+		// do not store these in ws, to guard against changes in d_mask
+		}
+
+	if(nb+ng>0)
+		{
+		AXPY(2*nb+2*ng,  1.0, d, 0, t, 0, res_d, 0);
+		// box
+		if(nb>0)
+			{
+			VECEX_SP(nb, 1.0, idxb, v, 0, tmp_nbg+1, 0);
+			}
+		// general
+		if(ng>0)
+			{
+			GEMV_T(nv, ng, 1.0, Ct, 0, 0, v, 0, 0.0, tmp_nbg+1, nb, tmp_nbg+1, nb);
+			}
+		AXPY(nb+ng, -1.0, tmp_nbg+1, 0, res_d, 0, res_d, 0);
+		AXPY(nb+ng,  1.0, tmp_nbg+1, 0, res_d, nb+ng, res_d, nb+ng);
+		}
+	if(ns>0)
+		{
+		for(ii=0; ii<nb+ng; ii++)
+			{
+			idx = idxs_rev[ii];
+			if(idx!=-1)
+				{
+				BLASFEO_VECEL(res_d, ii) -= BLASFEO_VECEL(v, nv+idx);
+				BLASFEO_VECEL(res_d, nb+ng+ii) -= BLASFEO_VECEL(v, nv+ns+idx);
+				}
+			}
+		AXPY(2*ns, -1.0, v, nv, t, 2*nb+2*ng, res_d, 2*nb+2*ng);
+		AXPY(2*ns, 1.0, d, 2*nb+2*ng, res_d, 2*nb+2*ng, res_d, 2*nb+2*ng);
+		}
+	if(mask_constr)
+		VECMUL(nct, d_mask, 0, res_d, 0, res_d, 0);
+
+	// res_m
+	VECCP(nct, m, 0, res_m, 0);
+	VECMULACC(nct, Lam, 0, t, 0, res_m, 0);
+	VECMULACC(nct, lam, 0, T, 0, res_m, 0);
+	if(mask_constr)
+		VECMUL(nct, d_mask, 0, res_m, 0, res_m, 0);
+
+	// infinity norm of residuals
+	VECNRM_INF(nct, res_d, 0, res->res_max+2);
+	VECNRM_INF(nct, res_m, 0, res->res_max+3);
+
+	return;
+
+	}
+
+
+
 void DENSE_QP_RES_COMPUTE_INF_NORM(struct DENSE_QP_RES *res)
 	{
 

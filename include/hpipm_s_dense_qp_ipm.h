@@ -95,6 +95,7 @@ struct s_dense_qp_ipm_arg
 	int t_lam_min; // clip t and lam: 0 no, 1 in Gamma computation, 2 in solution
 	int t0_init; // initialization scheme of slacks t (with corresponding multiplier lam=mu0/t): 0 sqrt(mu0), 1 1.0, 2 heuristic for primal feasibility
 	int update_fact_exit; // provide an updated factorization on exit (e.g. for use in sensitivity and feedback computation)
+	int kkt_check_mode; // KKT solve accuracy checks (LQ fallback, iterative refinement): 0 full linear-system residual, 1 only res_g and res_b (RES_COMPUTE_LIN_GB)
 	int mode;
 	hpipm_size_t memsize;
 	};
@@ -246,6 +247,8 @@ void s_dense_qp_ipm_arg_set_t_lam_min(int *value, struct s_dense_qp_ipm_arg *arg
 void s_dense_qp_ipm_arg_set_t0_init(int *value, struct s_dense_qp_ipm_arg *arg);
 // provide an updated factorization on exit (e.g. for use in sensitivity and feedback computation)
 void s_dense_qp_ipm_arg_set_update_fact_exit(int *value, struct s_dense_qp_ipm_arg *arg);
+// KKT solve accuracy checks (LQ fallback, iterative refinement): 0 full linear-system residual, 1 (default) only res_g and res_b (RES_COMPUTE_LIN_GB); res_d and res_m are added before a refinement step
+void s_dense_qp_ipm_arg_set_kkt_check_mode(int *kkt_check_mode, struct s_dense_qp_ipm_arg *arg);
 //
 void s_dense_qp_ipm_arg_get(char *field, struct s_dense_qp_ipm_arg *arg, void *value);
 //
