@@ -34,6 +34,14 @@
 ###################################################################################################
 
 
+add_executable(d_qcqp_abs_gradient test_d_qcqp_abs_gradient.c)
+target_include_directories(d_qcqp_abs_gradient PRIVATE "${HPIPM_INCLUDE_DIR}" "${BLASFEO_INCLUDE_DIR}")
+if(CMAKE_C_COMPILER_ID MATCHES MSVC)
+	target_link_libraries(d_qcqp_abs_gradient hpipm blasfeo)
+else()
+	target_link_libraries(d_qcqp_abs_gradient hpipm blasfeo m)
+endif()
+
 add_executable(d_cond test_d_cond.c d_tools.c)
 add_executable(d_part_cond test_d_part_cond.c d_tools.c)
 add_executable(d_dense_qp test_d_dense.c)

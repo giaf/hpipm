@@ -1194,6 +1194,9 @@ void DENSE_QCQP_UPDATE_QP_ABS_STEP(struct DENSE_QCQP *qcqp, struct DENSE_QCQP_SO
 
 	GECP(nv, nv, qcqp->Hv, 0, 0, qp->Hv, 0, 0);
 
+	// Rebuild the absolute-step gradient from the original objective.
+	VECCP(nv+2*ns, qcqp->gz, 0, qp->gz, 0);
+
 	VECSE(nv, 0.0, ws->qcqp_res_ws->q_adj, 0);
 
 	for(ii=0; ii<nq; ii++)
@@ -1202,6 +1205,8 @@ void DENSE_QCQP_UPDATE_QP_ABS_STEP(struct DENSE_QCQP *qcqp, struct DENSE_QCQP_SO
 		GEAD(nv, nv, tmp, qcqp->Hq+ii, 0, 0, qp->Hv, 0, 0);
 
 		SYMV_L(nv, 1.0, qcqp->Hq+ii, 0, 0, qcqp_sol->v, 0, 0.0, ws->tmp_nv+0, 0, ws->tmp_nv+0, 0);
+		// g_abs = g0 - sum(lambda * Hq * z) in absolute coordinates.
+		AXPY(nv, -tmp, ws->tmp_nv+0, 0, qp->gz, 0, qp->gz, 0);
 		COLEX(nv, qcqp->Ct, 0, ng+ii, ws->tmp_nv+1, 0);
 		AXPY(nv, 1.0, ws->tmp_nv+0, 0, ws->tmp_nv+1, 0, ws->tmp_nv+1, 0);
 		COLIN(nv, ws->tmp_nv+1, 0, qp->Ct, 0, ng+ii);
