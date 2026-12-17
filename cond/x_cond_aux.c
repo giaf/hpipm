@@ -2233,8 +2233,6 @@ prim_sol:
 //	if(cond_arg->comp_dual_sol_ineq==0)
 //		{
 	// slack variables
-	// same layout as in COND_DCTD and EXPAND_SOL: stage by stage, in each stage's slack order
-	// (also when several constraints share one slack)
 	is = 0;
 	for(ii=0; ii<=N; ii++)
 		{
@@ -2371,7 +2369,6 @@ dual_sol_ineq:
 	ngg += ng0;
 	
 	// soft constraints
-	// same layout as in COND_DCTD and EXPAND_SOL
 	is = 0;
 	for(ii=0; ii<=N; ii++)
 		{
@@ -2656,26 +2653,26 @@ dual_sol_ineq:
 	ngg += ng0;
 	
 	// soft constraints
-		is = 0;
-		for(ii=0; ii<=N; ii++)
+	is = 0;
+	for(ii=0; ii<=N; ii++)
+		{
+		nx0 = nx[N-ii];
+		nu0 = nu[N-ii];
+		nb0 = nb[N-ii];
+		ng0 = ng[N-ii];
+		ns0 = ns[N-ii];
+		ptr_ux = (ux+N-ii)->pa;
+		ptr_lam = (lam+N-ii)->pa;
+		ptr_t = (t+N-ii)->pa;
+		for(jj=0; jj<ns0; jj++)
 			{
-			nx0 = nx[N-ii];
-			nu0 = nu[N-ii];
-			nb0 = nb[N-ii];
-			ng0 = ng[N-ii];
-			ns0 = ns[N-ii];
-			ptr_ux = (ux+N-ii)->pa;
-			ptr_lam = (lam+N-ii)->pa;
-			ptr_t = (t+N-ii)->pa;
-			for(jj=0; jj<ns0; jj++)
-				{
-				ptr_lam[2*nb0+2*ng0+jj]     = ptr_lamc[2*nb2+2*ng2+is+jj];
-				ptr_lam[2*nb0+2*ng0+ns0+jj] = ptr_lamc[2*nb2+2*ng2+ns2+is+jj];
-				ptr_t[2*nb0+2*ng0+jj]     = ptr_tc[2*nb2+2*ng2+is+jj];
-				ptr_t[2*nb0+2*ng0+ns0+jj] = ptr_tc[2*nb2+2*ng2+ns2+is+jj];
-				}
-			is += ns0;
+			ptr_lam[2*nb0+2*ng0+jj]     = ptr_lamc[2*nb2+2*ng2+is+jj];
+			ptr_lam[2*nb0+2*ng0+ns0+jj] = ptr_lamc[2*nb2+2*ng2+ns2+is+jj];
+			ptr_t[2*nb0+2*ng0+jj]     = ptr_tc[2*nb2+2*ng2+is+jj];
+			ptr_t[2*nb0+2*ng0+ns0+jj] = ptr_tc[2*nb2+2*ng2+ns2+is+jj];
 			}
+		is += ns0;
+		}
 
 	// lagrange multipliers of equality constraints
 dual_sol_eq:
