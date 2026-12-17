@@ -133,6 +133,9 @@ struct d_ocp_qp_ipm_ws
 	//double *eig_e;
 	int *use_hess_fact;
 	int *d_mask_idxe; // encoding original d_mask indexed by idxe: 00 no bound, 01 lower, 10 upper, 11 both
+	int *slack_cnt; // number of constraints per slack, all stages
+	int *slack_cnt_off; // offset of each stage in slack_cnt
+	int *slack_n_shared; // number of shared slacks per stage, -1 if not counted yet
 	void *lq_work0;
 	int iter; // iteration number
 	int stat_max; // iterations saved in stat
