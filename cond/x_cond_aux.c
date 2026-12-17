@@ -2143,7 +2143,7 @@ void COND_SOL(struct OCP_QP *ocp_qp, struct OCP_QP_SOL *ocp_qp_sol, struct DENSE
 	if(cond_arg->cond_last_stage==0)
 		N -= 1;
 
-	int ii, jj, idx;
+	int ii, jj;
 
 	int *nu = ocp_qp->dim->nu;
 	int *nx = ocp_qp->dim->nx;
@@ -2152,7 +2152,6 @@ void COND_SOL(struct OCP_QP *ocp_qp, struct OCP_QP_SOL *ocp_qp_sol, struct DENSE
 	int *ns = ocp_qp->dim->ns;
 
 	int **idxb = ocp_qp->idxb;
-	int **idxs_rev = ocp_qp->idxs_rev;
 
 	struct STRVEC *vc = dense_qp_sol->v;
 	struct STRVEC *pic = dense_qp_sol->pi;
@@ -2234,52 +2233,21 @@ prim_sol:
 //	if(cond_arg->comp_dual_sol_ineq==0)
 //		{
 	// slack variables
+	// same layout as in COND_DCTD and EXPAND_SOL: stage by stage, in each stage's slack order
+	// (also when several constraints share one slack)
 	is = 0;
-	// all box first XXX this keeps the same order as in cond !!!
 	for(ii=0; ii<=N; ii++)
 		{
+		nx0 = nx[N-ii];
+		nu0 = nu[N-ii];
 		ns0 = ns[N-ii];
-		if(ns0>0)
+		ptr_ux = (ux+N-ii)->pa;
+		for(jj=0; jj<ns0; jj++)
 			{
-			nx0 = nx[N-ii];
-			nu0 = nu[N-ii];
-			nb0 = nb[N-ii];
-			ng0 = ng[N-ii];
-			ptr_ux = (ux+N-ii)->pa;
-			for(jj=0; jj<nb0; jj++)
-				{
-				idx = idxs_rev[N-ii][jj];
-				if(idx>=0)
-					{
-					ptr_vc[nu2+nx2+is] = ptr_ux[nu0+nx0+idx];
-					ptr_vc[nu2+nx2+ns2+is] = ptr_ux[nu0+nx0+ns0+idx];
-					is++;
-					}
-				}
+			ptr_vc[nu2+nx2+is+jj] = ptr_ux[nu0+nx0+jj];
+			ptr_vc[nu2+nx2+ns2+is+jj] = ptr_ux[nu0+nx0+ns0+jj];
 			}
-		}
-	// all general after XXX this keeps the same order as in cond !!!
-	for(ii=0; ii<=N; ii++)
-		{
-		ns0 = ns[N-ii];
-		if(ns0>0)
-			{
-			nx0 = nx[N-ii];
-			nu0 = nu[N-ii];
-			nb0 = nb[N-ii];
-			ng0 = ng[N-ii];
-			ptr_ux = (ux+N-ii)->pa;
-			for(jj=nb0; jj<nb0+ng0; jj++)
-				{
-				idx = idxs_rev[N-ii][jj];
-				if(idx>=0)
-					{
-					ptr_vc[nu2+nx2+is] = ptr_ux[nu0+nx0+idx];
-					ptr_vc[nu2+nx2+ns2+is] = ptr_ux[nu0+nx0+ns0+idx];
-					is++;
-					}
-				}
-			}
+		is += ns0;
 		}
 
 //		goto dual_sol_eq;
@@ -2403,64 +2371,23 @@ dual_sol_ineq:
 	ngg += ng0;
 	
 	// soft constraints
+	// same layout as in COND_DCTD and EXPAND_SOL
 	is = 0;
-	// all box first XXX this keeps the same order as in cond !!!
 	for(ii=0; ii<=N; ii++)
 		{
+		nb0 = nb[N-ii];
+		ng0 = ng[N-ii];
 		ns0 = ns[N-ii];
-		if(ns0>0)
+		ptr_lam = (lam+N-ii)->pa;
+		ptr_t = (t+N-ii)->pa;
+		for(jj=0; jj<ns0; jj++)
 			{
-	//		nx0 = nx[N-ii];
-	//		nu0 = nu[N-ii];
-			nb0 = nb[N-ii];
-			ng0 = ng[N-ii];
-			ptr_ux = (ux+N-ii)->pa;
-			ptr_lam = (lam+N-ii)->pa;
-			ptr_t = (t+N-ii)->pa;
-			for(jj=0; jj<nb0; jj++)
-				{
-				idx = idxs_rev[N-ii][jj];
-				if(idx>=0)
-					{
-					ptr_lamc[2*nb2+2*ng2+is]     = ptr_lam[2*nb0+2*ng0+idx];
-					ptr_lamc[2*nb2+2*ng2+ns2+is] = ptr_lam[2*nb0+2*ng0+ns0+idx];
-					ptr_tc[2*nb2+2*ng2+is]     = ptr_t[2*nb0+2*ng0+idx];
-					ptr_tc[2*nb2+2*ng2+ns2+is] = ptr_t[2*nb0+2*ng0+ns0+idx];
-	//				ptr_vc[nu2+nx2+is] = ptr_ux[nu0+nx0+idx];
-	//				ptr_vc[nu2+nx2+ns2+is] = ptr_ux[nu0+nx0+ns0+idx];
-					is++;
-					}
-				}
+			ptr_lamc[2*nb2+2*ng2+is+jj]     = ptr_lam[2*nb0+2*ng0+jj];
+			ptr_lamc[2*nb2+2*ng2+ns2+is+jj] = ptr_lam[2*nb0+2*ng0+ns0+jj];
+			ptr_tc[2*nb2+2*ng2+is+jj]     = ptr_t[2*nb0+2*ng0+jj];
+			ptr_tc[2*nb2+2*ng2+ns2+is+jj] = ptr_t[2*nb0+2*ng0+ns0+jj];
 			}
-		}
-	// all general after XXX this keeps the same order as in cond !!!
-	for(ii=0; ii<=N; ii++)
-		{
-		ns0 = ns[N-ii];
-		if(ns0>0)
-			{
-	//		nx0 = nx[N-ii];
-	//		nu0 = nu[N-ii];
-			nb0 = nb[N-ii];
-			ng0 = ng[N-ii];
-			ptr_ux = (ux+N-ii)->pa;
-			ptr_lam = (lam+N-ii)->pa;
-			ptr_t = (t+N-ii)->pa;
-			for(jj=nb0; jj<nb0+ng0; jj++)
-				{
-				idx = idxs_rev[N-ii][jj];
-				if(idx>=0)
-					{
-					ptr_lamc[2*nb2+2*ng2+is]     = ptr_lam[2*nb0+2*ng0+idx];
-					ptr_lamc[2*nb2+2*ng2+ns2+is] = ptr_lam[2*nb0+2*ng0+ns0+idx];
-					ptr_tc[2*nb2+2*ng2+is]     = ptr_t[2*nb0+2*ng0+idx];
-					ptr_tc[2*nb2+2*ng2+ns2+is] = ptr_t[2*nb0+2*ng0+ns0+idx];
-	//				ptr_vc[nu2+nx2+is] = ptr_ux[nu0+nx0+idx];
-	//				ptr_vc[nu2+nx2+ns2+is] = ptr_ux[nu0+nx0+ns0+idx];
-					is++;
-					}
-				}
-			}
+		is += ns0;
 		}
 
 	// lagrange multipliers of equality constraints
