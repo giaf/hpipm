@@ -508,17 +508,6 @@ static int SLACK_MAP_COUNT(int ncon, int *idxs_rev, int slack_idx)
 
 
 
-static int HAS_SHARED_SLACKS(int ncon, int *idxs_rev)
-	{
-	int ii;
-	for(ii=0; ii<ncon; ii++)
-		if(idxs_rev[ii]>=0 && SLACK_MAP_COUNT(ncon, idxs_rev, idxs_rev[ii])>1)
-			return 1;
-	return 0;
-	}
-
-
-
 // constraints per slack of stage ss, computed once per solve (ws->slack_n_shared[ss] is reset to -1 at solve start)
 static int SLACK_COUNT(int ss, struct OCP_QP *qp, struct OCP_QP_IPM_WS *ws)
 	{
@@ -674,7 +663,7 @@ static void TRANSFORM_SHARED_SLACKS_LQ(int ss, struct OCP_QP *qp, struct OCP_QP_
 	REAL *z_lower = (ws->tmp_nbgM+2)->pa;
 	REAL *z_upper = (ws->tmp_nbgM+3)->pa;
 
-	if(nux==0 || !HAS_SHARED_SLACKS(ncon, idxs_rev))
+	if(nux==0)
 		return;
 
 	for(slack_idx=0; slack_idx<ns; slack_idx++)
@@ -2294,7 +2283,8 @@ void OCP_QP_FACT_LQ_SOLVE_KKT_STEP(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol,
 		GEMM_ND(nu[ss]+nx[ss], ng[ss], 1.0, DCt+ss, 0, 0, tmp_nbgM+0, nb[ss], 0.0, lq0, 0, 2*nu[ss]+2*nx[ss], lq0, 0, 2*nu[ss]+2*nx[ss]);
 		GEMV_N(nu[ss]+nx[ss], ng[ss], 1.0, DCt+ss, 0, 0, tmp_nbgM+1, nb[ss], 1.0, dux+ss, 0, dux+ss, 0);
 		}
-	TRANSFORM_SHARED_SLACKS_LQ(ss, qp, ws, lq0);
+	if(SLACK_COUNT(ss, qp, ws)>0)
+		TRANSFORM_SHARED_SLACKS_LQ(ss, qp, ws, lq0);
 
 	if(ws->use_hess_fact[ss]==0)
 		{
@@ -2390,7 +2380,8 @@ void OCP_QP_FACT_LQ_SOLVE_KKT_STEP(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol,
 			GEMM_ND(nu[ss]+nx[ss], ng[ss], 1.0, DCt+ss, 0, 0, tmp_nbgM+0, nb[ss], 0.0, lq0, 0, 2*nu[ss]+2*nx[ss], lq0, 0, 2*nu[ss]+2*nx[ss]);
 			GEMV_N(nu[ss]+nx[ss], ng[ss], 1.0, DCt+ss, 0, 0, tmp_nbgM+1, nb[ss], 1.0, dux+ss, 0, dux+ss, 0);
 			}
-		TRANSFORM_SHARED_SLACKS_LQ(ss, qp, ws, lq0);
+		if(SLACK_COUNT(ss, qp, ws)>0)
+			TRANSFORM_SHARED_SLACKS_LQ(ss, qp, ws, lq0);
 
 		if(ws->use_hess_fact[ss]==0)
 			{
@@ -2487,7 +2478,8 @@ void OCP_QP_FACT_LQ_SOLVE_KKT_STEP(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol,
 		GEMM_ND(nu[ss]+nx[ss], ng[ss], 1.0, DCt+ss, 0, 0, tmp_nbgM+0, nb[ss], 0.0, lq0, 0, 2*nu[ss]+2*nx[ss], lq0, 0, 2*nu[ss]+2*nx[ss]);
 		GEMV_N(nu[ss]+nx[ss], ng[ss], 1.0, DCt+ss, 0, 0, tmp_nbgM+1, nb[ss], 1.0, dux+ss, 0, dux+ss, 0);
 		}
-	TRANSFORM_SHARED_SLACKS_LQ(ss, qp, ws, lq0);
+	if(SLACK_COUNT(ss, qp, ws)>0)
+		TRANSFORM_SHARED_SLACKS_LQ(ss, qp, ws, lq0);
 
 	if(ws->use_hess_fact[ss]==0)
 		{
