@@ -2586,6 +2586,7 @@ void OCP_QP_FACT_LQ_SOLVE_KKT_STEP(struct OCP_QP *qp, struct OCP_QP_SOL *qp_sol,
 
 	COMPUTE_LAM_T_QP(res_d[0].pa, res_m[0].pa, dlam[0].pa, dt[0].pa, cws);
 
+	ws->last_square_root_alg = 1;
 	ws->last_lq_fact = 1;
 
 	return;
