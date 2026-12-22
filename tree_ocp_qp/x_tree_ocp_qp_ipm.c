@@ -61,7 +61,7 @@ void TREE_OCP_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct TREE_OCP_QP_IP
 	{
 
 	REAL mu0, alpha_min, res_g_max, res_b_max, res_d_max, res_m_max, dual_gap_max, reg_prim, lam_min, t_min, tau_min, lam0_min, t0_min, m_safe;
-	int iter_max, stat_max, pred_corr, cond_pred_corr, itref_pred_max, itref_corr_max, lq_fact, warm_start, abs_form, comp_res_exit, comp_res_pred, square_root_alg, comp_dual_sol_eq, split_step, var_init_scheme, t_lam_min, t0_init;
+	int iter_max, stat_max, pred_corr, cond_pred_corr, itref_pred_max, itref_corr_max, kkt_check_mode, lq_fact, warm_start, abs_form, comp_res_exit, comp_res_pred, square_root_alg, comp_dual_sol_eq, split_step, var_init_scheme, t_lam_min, t0_init;
 
 	if(mode==SPEED_ABS)
 		{
@@ -78,6 +78,7 @@ void TREE_OCP_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct TREE_OCP_QP_IP
 		cond_pred_corr = 1;
 		itref_pred_max = 0; // not used
 		itref_corr_max = 0; // not used
+		kkt_check_mode = 1; // not used
 		reg_prim = 1e-15;
 //		square_root_alg = 1;
 		lq_fact = 0; // not used
@@ -112,6 +113,7 @@ void TREE_OCP_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct TREE_OCP_QP_IP
 		cond_pred_corr = 1;
 		itref_pred_max = 0;
 		itref_corr_max = 0;
+		kkt_check_mode = 1;
 		reg_prim = 1e-15;
 //		square_root_alg = 1;
 		lq_fact = 0;
@@ -146,6 +148,7 @@ void TREE_OCP_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct TREE_OCP_QP_IP
 		cond_pred_corr = 1;
 		itref_pred_max = 0;
 		itref_corr_max = 2;
+		kkt_check_mode = 1;
 		reg_prim = 1e-15;
 //		square_root_alg = 1;
 		lq_fact = 1;
@@ -180,6 +183,7 @@ void TREE_OCP_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct TREE_OCP_QP_IP
 		cond_pred_corr = 1;
 		itref_pred_max = 0;
 		itref_corr_max = 8;
+		kkt_check_mode = 0;
 		reg_prim = 1e-15;
 //		square_root_alg = 1;
 		lq_fact = 2;
@@ -239,6 +243,7 @@ void TREE_OCP_QP_IPM_ARG_SET_DEFAULT(enum HPIPM_MODE mode, struct TREE_OCP_QP_IP
 //	TREE_OCP_QP_IPM_ARG_SET_VAR_INIT_SCHEME(&var_init_scheme, arg);
 	TREE_OCP_QP_IPM_ARG_SET_T_LAM_MIN(&t_lam_min, arg);
 	arg->t0_init = t0_init;
+	TREE_OCP_QP_IPM_ARG_SET_KKT_CHECK_MODE(&kkt_check_mode, arg);
 	arg->mode = mode;
 
 	return;
@@ -292,6 +297,10 @@ void TREE_OCP_QP_IPM_ARG_SET(char *field, void *value, struct TREE_OCP_QP_IPM_AR
 	else if(hpipm_strcmp(field, "lq_fact"))
 		{
 		TREE_OCP_QP_IPM_ARG_SET_LQ_FACT(value, arg);
+		}
+	else if(hpipm_strcmp(field, "kkt_check_mode"))
+		{
+		TREE_OCP_QP_IPM_ARG_SET_KKT_CHECK_MODE(value, arg);
 		}
 	else if(hpipm_strcmp(field, "warm_start"))
 		{
@@ -436,6 +445,14 @@ void TREE_OCP_QP_IPM_ARG_SET_ITREF_CORR_MAX(int *itref_corr_max, struct TREE_OCP
 void TREE_OCP_QP_IPM_ARG_SET_LQ_FACT(int *lq_fact, struct TREE_OCP_QP_IPM_ARG *arg)
 	{
 	arg->lq_fact = *lq_fact;
+	return;
+	}
+
+
+
+void TREE_OCP_QP_IPM_ARG_SET_KKT_CHECK_MODE(int *value, struct TREE_OCP_QP_IPM_ARG *arg)
+	{
+	arg->kkt_check_mode = *value;
 	return;
 	}
 
@@ -1650,16 +1667,25 @@ void TREE_OCP_QP_IPM_DELTA_STEP(int kk, struct TREE_OCP_QP *qp, struct TREE_OCP_
 			}
 
 		// compute res of linear system
-		TREE_OCP_QP_RES_COMPUTE_LIN(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_workspace);
-		if(ws->mask_constr)
+		if(arg->kkt_check_mode==1)
 			{
-			// mask out disregarded constraints
-			//for(ii=0; ii<Nn; ii++)
-			//	VECMUL(2*ns[ii], qp->d_mask+ii, 2*nb[ii]+2*ng[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii]);
-			VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_d, 0, ws->res_itref->res_d, 0);
-			VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_m, 0, ws->res_itref->res_m, 0);
+			// only res_g and res_b: res_d and res_m hold by construction of the step, up to rounding
+			TREE_OCP_QP_RES_COMPUTE_LIN_GB(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_workspace);
+			ws->res_itref->res_max[2] = 0.0;
+			ws->res_itref->res_max[3] = 0.0;
 			}
-		TREE_OCP_QP_RES_COMPUTE_INF_NORM(ws->res_itref);
+		else
+			{
+			TREE_OCP_QP_RES_COMPUTE_LIN(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_workspace);
+			}
+		//if(ws->mask_constr)
+		//	{
+		//	// mask out disregarded constraints
+		//	//for(ii=0; ii<Nn; ii++)
+		//	//	VECMUL(2*ns[ii], qp->d_mask+ii, 2*nb[ii]+2*ng[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii], ws->res_itref->res_g+ii, nu[ii]+nx[ii]);
+		//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_d, 0, ws->res_itref->res_d, 0);
+		//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_m, 0, ws->res_itref->res_m, 0);
+		//	}
 		itref_qp_norm[0] = ws->res_itref->res_max[0];
 		itref_qp_norm[1] = ws->res_itref->res_max[1];
 		itref_qp_norm[2] = ws->res_itref->res_max[2];
@@ -1733,7 +1759,17 @@ void TREE_OCP_QP_IPM_DELTA_STEP(int kk, struct TREE_OCP_QP *qp, struct TREE_OCP_
 		{
 		if (!(ws->lq_fact == 1 & force_lq == 0)) // skip residual evaluation in case LQ-fallback is active but not triggered.
 			{
-			TREE_OCP_QP_RES_COMPUTE_LIN(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_workspace);
+			if(arg->kkt_check_mode==1)
+				{
+				// only res_g and res_b: res_d and res_m hold by construction of the step, up to rounding
+				TREE_OCP_QP_RES_COMPUTE_LIN_GB(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_workspace);
+				ws->res_itref->res_max[2] = 0.0;
+				ws->res_itref->res_max[3] = 0.0;
+				}
+			else
+				{
+				TREE_OCP_QP_RES_COMPUTE_LIN(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_workspace);
+				}
 			//if(ws->mask_constr)
 			//	{
 			//	// mask out disregarded constraints
@@ -1742,7 +1778,6 @@ void TREE_OCP_QP_IPM_DELTA_STEP(int kk, struct TREE_OCP_QP *qp, struct TREE_OCP_
 			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_d, 0, ws->res_itref->res_d, 0);
 			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_m, 0, ws->res_itref->res_m, 0);
 			//	}
-			TREE_OCP_QP_RES_COMPUTE_INF_NORM(ws->res_itref);
 			itref_qp_norm[0] = ws->res_itref->res_max[0];
 			itref_qp_norm[1] = ws->res_itref->res_max[1];
 			itref_qp_norm[2] = ws->res_itref->res_max[2];
@@ -1770,6 +1805,12 @@ void TREE_OCP_QP_IPM_DELTA_STEP(int kk, struct TREE_OCP_QP *qp, struct TREE_OCP_
 					(itref_qp_norm[3]<1e0*arg->res_m_max | itref_qp_norm[3]<1e-3*ws->res->res_max[3]) )
 				{
 				break;
+				}
+
+			if(arg->kkt_check_mode==1 & itref0==0)
+				{
+				// the refinement step needs the full residual: add res_d and res_m
+				TREE_OCP_QP_RES_COMPUTE_LIN_DM(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_workspace);
 				}
 
 			ws->use_Pb = 0;
@@ -1807,7 +1848,6 @@ void TREE_OCP_QP_IPM_DELTA_STEP(int kk, struct TREE_OCP_QP *qp, struct TREE_OCP_
 			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_d, 0, ws->res_itref->res_d, 0);
 			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_m, 0, ws->res_itref->res_m, 0);
 			//	}
-			TREE_OCP_QP_RES_COMPUTE_INF_NORM(ws->res_itref);
 			itref_qp_norm[0] = ws->res_itref->res_max[0];
 			itref_qp_norm[1] = ws->res_itref->res_max[1];
 			itref_qp_norm[2] = ws->res_itref->res_max[2];
@@ -1956,7 +1996,17 @@ void TREE_OCP_QP_IPM_DELTA_STEP(int kk, struct TREE_OCP_QP *qp, struct TREE_OCP_
 		if(arg->itref_corr_max>0)
 			{
 
-			TREE_OCP_QP_RES_COMPUTE_LIN(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_workspace);
+			if(arg->kkt_check_mode==1)
+				{
+				// only res_g and res_b: res_d and res_m hold by construction of the step, up to rounding
+				TREE_OCP_QP_RES_COMPUTE_LIN_GB(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_workspace);
+				ws->res_itref->res_max[2] = 0.0;
+				ws->res_itref->res_max[3] = 0.0;
+				}
+			else
+				{
+				TREE_OCP_QP_RES_COMPUTE_LIN(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_workspace);
+				}
 			//if(ws->mask_constr)
 			//	{
 			//	// mask out disregarded constraints
@@ -1965,7 +2015,6 @@ void TREE_OCP_QP_IPM_DELTA_STEP(int kk, struct TREE_OCP_QP *qp, struct TREE_OCP_
 			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_d, 0, ws->res_itref->res_d, 0);
 			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_m, 0, ws->res_itref->res_m, 0);
 			//	}
-			TREE_OCP_QP_RES_COMPUTE_INF_NORM(ws->res_itref);
 			itref_qp_norm[0] = ws->res_itref->res_max[0];
 			itref_qp_norm[1] = ws->res_itref->res_max[1];
 			itref_qp_norm[2] = ws->res_itref->res_max[2];
@@ -1992,6 +2041,12 @@ void TREE_OCP_QP_IPM_DELTA_STEP(int kk, struct TREE_OCP_QP *qp, struct TREE_OCP_
 						(itref_qp_norm[3]<1e0*arg->res_m_max | itref_qp_norm[3]<1e-3*ws->res->res_max[3]) )
 					{
 					break;
+					}
+
+				if(arg->kkt_check_mode==1 & itref1==0)
+					{
+					// the refinement step needs the full residual: add res_d and res_m
+					TREE_OCP_QP_RES_COMPUTE_LIN_DM(ws->qp_step, qp_sol, ws->sol_step, ws->res_itref, ws->res_workspace);
 					}
 
 				ws->use_Pb = 0;
@@ -2030,7 +2085,6 @@ void TREE_OCP_QP_IPM_DELTA_STEP(int kk, struct TREE_OCP_QP *qp, struct TREE_OCP_
 				//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_d, 0, ws->res_itref->res_d, 0);
 				//	VECMUL(cws->nc, qp->d_mask, 0, ws->res_itref->res_m, 0, ws->res_itref->res_m, 0);
 				//	}
-				TREE_OCP_QP_RES_COMPUTE_INF_NORM(ws->res_itref);
 				itref_qp_norm[0] = ws->res_itref->res_max[0];
 				itref_qp_norm[1] = ws->res_itref->res_max[1];
 				itref_qp_norm[2] = ws->res_itref->res_max[2];
@@ -2250,7 +2304,6 @@ void TREE_OCP_QP_IPM_SOLVE(struct TREE_OCP_QP *qp, struct TREE_OCP_QP_SOL *qp_so
 			{
 			TREE_OCP_QP_RES_COMPUTE(qp, qp_sol, ws->res, ws->res_workspace);
 			// XXX no constraints, so no mask
-			TREE_OCP_QP_RES_COMPUTE_INF_NORM(ws->res);
 			//ws->res->res_mu = ws->res->res_mu_sum * cws->nc_mask_inv;
 			cws->mu = ws->res->res_mu;
 			if(0<ws->stat_max)
@@ -2388,7 +2441,6 @@ void TREE_OCP_QP_IPM_SOLVE(struct TREE_OCP_QP *qp, struct TREE_OCP_QP_SOL *qp_so
 			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res->res_d, 0, ws->res->res_d, 0);
 			//	VECMUL(cws->nc, qp->d_mask, 0, ws->res->res_m, 0, ws->res->res_m, 0);
 			//	}
-			TREE_OCP_QP_RES_COMPUTE_INF_NORM(ws->res);
 			// save infinity norm of residuals
 			// XXX it is already kk+1
 			if(kk<ws->stat_max)
@@ -2420,7 +2472,6 @@ void TREE_OCP_QP_IPM_SOLVE(struct TREE_OCP_QP *qp, struct TREE_OCP_QP_SOL *qp_so
 	//	}
 	///ws->res->res_mu = ws->res->res_mu_sum * cws->nc_mask_inv;
 	cws->mu = ws->res->res_mu;
-	TREE_OCP_QP_RES_COMPUTE_INF_NORM(ws->res);
 	// save infinity norm of residuals
 	if(0<ws->stat_max)
 		{
@@ -2468,7 +2519,6 @@ void TREE_OCP_QP_IPM_SOLVE(struct TREE_OCP_QP *qp, struct TREE_OCP_QP_SOL *qp_so
 		//	}
 		//ws->res->res_mu = ws->res->res_mu_sum * cws->nc_mask_inv;
 		cws->mu = ws->res->res_mu;
-		TREE_OCP_QP_RES_COMPUTE_INF_NORM(ws->res);
 		// save infinity norm of residuals
 		if(kk+1<ws->stat_max)
 			{
