@@ -682,7 +682,7 @@ hpipm_size_t TREE_OCP_QP_IPM_WS_MEMSIZE(struct TREE_OCP_QP_DIM *dim, struct TREE
 	for(ii=0; ii<Nn; ii++) size += 2*SIZE_STRMAT(nu[ii]+nx[ii]+1, nu[ii]+nx[ii]); // L
 	if(arg->lq_fact>0)
 		for(ii=0; ii<Nn; ii++) size += 2*SIZE_STRMAT(nu[ii]+nx[ii]+1, nu[ii]+nx[ii]); // Lh
-	size += 2*SIZE_STRMAT(nuM+nxM+1, nxM+ngM); // AL
+	size += 2*SIZE_STRMAT(nuM+nxM+1, nxM+ngM>2 ? nxM+ngM : 2); // AL (at least 2 columns: scratch for shared slacks)
 	if(arg->lq_fact>0)
 		size += 1*SIZE_STRMAT(nuM+nxM, 2*nuM+3*nxM+ngM); // lq0
 	size += 1*SIZE_STRVEC(nct); // tmp_m
@@ -694,6 +694,8 @@ hpipm_size_t TREE_OCP_QP_IPM_WS_MEMSIZE(struct TREE_OCP_QP_DIM *dim, struct TREE
 	size += stat_m*(1+arg->stat_max)*sizeof(REAL); // stat
 
 	size += Nn*sizeof(int); // use_hess_fact
+	size += 2*Nn*sizeof(int); // slack_cnt_off slack_n_shared
+	for(ii=0; ii<Nn; ii++) size += ns[ii]*sizeof(int); // slack_cnt
 
 	size += 1*64; // align once to typical cache line size
 	size += 1*8; // align once to 8-byte boundary
@@ -866,6 +868,20 @@ void TREE_OCP_QP_IPM_WS_CREATE(struct TREE_OCP_QP_DIM *dim, struct TREE_OCP_QP_I
 	workspace->use_hess_fact = i_ptr;
 	i_ptr += Nn;
 
+	workspace->slack_cnt_off = i_ptr;
+	i_ptr += Nn;
+
+	workspace->slack_n_shared = i_ptr;
+	i_ptr += Nn;
+
+	workspace->slack_cnt = i_ptr;
+	for(ii=0; ii<Nn; ii++)
+		{
+		workspace->slack_cnt_off[ii] = i_ptr - workspace->slack_cnt;
+		workspace->slack_n_shared[ii] = -1;
+		i_ptr += ns[ii];
+		}
+
 
 	// align to typical cache line size
 	s_ptr = (hpipm_size_t) i_ptr;
@@ -899,10 +915,10 @@ void TREE_OCP_QP_IPM_WS_CREATE(struct TREE_OCP_QP_DIM *dim, struct TREE_OCP_QP_I
 			}
 		}
 
-	CREATE_STRMAT(nuM+nxM+1, nxM+ngM, workspace->AL+0, c_ptr);
+	CREATE_STRMAT(nuM+nxM+1, nxM+ngM>2 ? nxM+ngM : 2, workspace->AL+0, c_ptr);
 	c_ptr += (workspace->AL+0)->memsize;
 
-	CREATE_STRMAT(nuM+nxM+1, nxM+ngM, workspace->AL+1, c_ptr);
+	CREATE_STRMAT(nuM+nxM+1, nxM+ngM>2 ? nxM+ngM : 2, workspace->AL+1, c_ptr);
 	c_ptr += (workspace->AL+1)->memsize;
 
 	if(arg->lq_fact>0)
@@ -2255,7 +2271,10 @@ void TREE_OCP_QP_IPM_SOLVE(struct TREE_OCP_QP *qp, struct TREE_OCP_QP_SOL *qp_so
 
 	// reset flags in workspace
 	for(ii=0; ii<Nn; ii++)
+		{
 		ws->use_hess_fact[ii] = 0;
+		ws->slack_n_shared[ii] = -1; // recomputed at the first factorization of each node
+		}
 	ws->use_Pb = 0;
 //	ws->valid_ric_vec = 0;
 

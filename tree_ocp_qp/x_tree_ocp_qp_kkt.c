@@ -157,10 +157,237 @@ void TREE_OCP_QP_FACT_SOLVE_KKT_UNCONSTR(struct TREE_OCP_QP *qp, struct TREE_OCP
 
 
 
-static void COND_SLACKS_FACT_SOLVE(int ss, struct TREE_OCP_QP *qp, struct TREE_OCP_QP_SOL *qp_sol, struct TREE_OCP_QP_IPM_ARG *arg, struct TREE_OCP_QP_IPM_WS *ws)
+// constraints per slack of node ss, computed once per solve
+static int SLACK_COUNT(int ss, struct TREE_OCP_QP *qp, struct TREE_OCP_QP_IPM_WS *ws)
+	{
+	if(ws->slack_n_shared[ss]>=0)
+		return ws->slack_n_shared[ss];
+	int ii, idx;
+	int ncon = qp->dim->nb[ss] + qp->dim->ng[ss];
+	int ns = qp->dim->ns[ss];
+	int *idxs_rev = qp->idxs_rev[ss];
+	int *cnt = ws->slack_cnt + ws->slack_cnt_off[ss];
+	int n_shared = 0;
+	for(idx=0; idx<ns; idx++)
+		cnt[idx] = 0;
+	for(ii=0; ii<ncon; ii++)
+		{
+		idx = idxs_rev[ii];
+		if(idx>=0)
+			cnt[idx]++;
+		}
+	for(idx=0; idx<ns; idx++)
+		if(cnt[idx]>1)
+			n_shared++;
+	ws->slack_n_shared[ss] = n_shared;
+	return n_shared;
+	}
+
+
+
+// H -= W W', with columns sqrt(Zs_inv_k) * sum_i Gamma_i a_i for each shared slack k and side
+static void ADD_SHARED_SLACK_HESSIAN(int ss, struct TREE_OCP_QP *qp, struct TREE_OCP_QP_IPM_WS *ws, struct STRMAT *H)
+	{
+	int ii, jj, jc, slack_idx, col, first;
+	int nux = qp->dim->nu[ss] + qp->dim->nx[ss];
+	int nb = qp->dim->nb[ss];
+	int ncon = nb + qp->dim->ng[ss];
+	int ns = qp->dim->ns[ss];
+	int *idxs_rev = qp->idxs_rev[ss];
+	int *idxb = qp->idxb[ss];
+	int *cnt = ws->slack_cnt + ws->slack_cnt_off[ss];
+	struct STRMAT *DCt = qp->DCt+ss;
+	struct STRMAT *W = ws->AL+0; // at least 2 columns
+	int col_max = W->n;
+	REAL *ptr_Gamma = (ws->Gamma+ss)->pa;
+	REAL *ptr_Zs_inv = (ws->Zs_inv+ss)->pa;
+	REAL scale0, scale1, gam0, gam1, a;
+
+	if(nux==0)
+		return;
+
+	col = 0;
+	for(slack_idx=0; slack_idx<ns; slack_idx++)
+		{
+		if(cnt[slack_idx]<2)
+			continue;
+		if(col+2>col_max)
+			{
+			SYRK_LN(nux, col, -1.0, W, 0, 0, W, 0, 0, 1.0, H, 0, 0, H, 0, 0);
+			col = 0;
+			}
+		scale0 = sqrt(ptr_Zs_inv[slack_idx]);
+		scale1 = sqrt(ptr_Zs_inv[ns+slack_idx]);
+		first = 1;
+		for(ii=0; ii<ncon; ii++)
+			{
+			if(idxs_rev[ii]!=slack_idx)
+				continue;
+			gam0 = scale0*ptr_Gamma[ii];
+			gam1 = scale1*ptr_Gamma[ncon+ii];
+			if(ii<nb)
+				{
+				if(first)
+					{
+					for(jj=0; jj<nux; jj++)
+						{
+						BLASFEO_MATEL(W, jj, col) = 0.0;
+						BLASFEO_MATEL(W, jj, col+1) = 0.0;
+						}
+					}
+				BLASFEO_MATEL(W, idxb[ii], col) += gam0;
+				BLASFEO_MATEL(W, idxb[ii], col+1) += gam1;
+				}
+			else
+				{
+				jc = ii-nb;
+				if(first)
+					{
+					for(jj=0; jj<nux; jj++)
+						{
+						a = BLASFEO_MATEL(DCt, jj, jc);
+						BLASFEO_MATEL(W, jj, col) = gam0*a;
+						BLASFEO_MATEL(W, jj, col+1) = gam1*a;
+						}
+					}
+				else
+					{
+					for(jj=0; jj<nux; jj++)
+						{
+						a = BLASFEO_MATEL(DCt, jj, jc);
+						BLASFEO_MATEL(W, jj, col) += gam0*a;
+						BLASFEO_MATEL(W, jj, col+1) += gam1*a;
+						}
+					}
+				}
+			first = 0;
+			}
+		col += 2;
+		}
+	if(col>0)
+		SYRK_LN(nux, col, -1.0, W, 0, 0, W, 0, 0, 1.0, H, 0, 0, H, 0, 0);
+
+	return;
+
+	}
+
+
+
+// LQ counterpart of ADD_SHARED_SLACK_HESSIAN: for each shared slack, M <- M (I - Z C Z') with
+// M columns of lq0 of its constraints, M Z = W, B = Z' Z (2x2), C = f(B), f(l) = 1/(1+sqrt(1-l))
+static void TRANSFORM_SHARED_SLACKS_LQ(int ss, struct TREE_OCP_QP *qp, struct TREE_OCP_QP_IPM_WS *ws, struct STRMAT *lq0)
+	{
+	int ii, kk, col, slack_idx;
+	int nux = qp->dim->nu[ss] + qp->dim->nx[ss];
+	int nb = qp->dim->nb[ss];
+	int ncon = nb + qp->dim->ng[ss];
+	int ns = qp->dim->ns[ss];
+	int *idxs_rev = qp->idxs_rev[ss];
+	int *idxb = qp->idxb[ss];
+	int *cnt = ws->slack_cnt + ws->slack_cnt_off[ss];
+	struct STRMAT *U = ws->AL+0; // at least 2 columns
+	REAL *ptr_Gamma = (ws->Gamma+ss)->pa;
+	REAL *ptr_Zs_inv = (ws->Zs_inv+ss)->pa;
+	REAL *z_lower = (ws->tmp_nbgM+2)->pa;
+	REAL *z_upper = (ws->tmp_nbgM+3)->pa;
+	REAL inv_d_lower, inv_d_upper, gamma_lower, gamma_upper, gamma_sum;
+	REAL b11, b12, b22, c11, c12, c22;
+	REAL eig_spread, eig_max, eig_min, f_max, f_min, f_diag, f_offdiag;
+	REAL sum_lower, sum_upper, coeff_lower, coeff_upper;
+
+	if(nux==0)
+		return;
+
+	for(slack_idx=0; slack_idx<ns; slack_idx++)
+		{
+		if(cnt[slack_idx]<2)
+			continue;
+
+		inv_d_lower = ptr_Zs_inv[slack_idx];
+		inv_d_upper = ptr_Zs_inv[ns+slack_idx];
+		b11 = 0.0;
+		b12 = 0.0;
+		b22 = 0.0;
+		for(ii=0; ii<ncon; ii++)
+			{
+			z_lower[ii] = 0.0;
+			z_upper[ii] = 0.0;
+			if(idxs_rev[ii]!=slack_idx)
+				continue;
+			gamma_lower = ptr_Gamma[ii];
+			gamma_upper = ptr_Gamma[ncon+ii];
+			gamma_sum = gamma_lower + gamma_upper;
+			if(gamma_sum<=0.0)
+				continue;
+			z_lower[ii] = sqrt(gamma_lower/gamma_sum)*sqrt(gamma_lower*inv_d_lower);
+			z_upper[ii] = sqrt(gamma_upper/gamma_sum)*sqrt(gamma_upper*inv_d_upper);
+			b11 += z_lower[ii]*z_lower[ii];
+			b12 += z_lower[ii]*z_upper[ii];
+			b22 += z_upper[ii]*z_upper[ii];
+			}
+
+		eig_spread = sqrt((b11-b22)*(b11-b22) + 4.0*b12*b12);
+		eig_max = 0.5*(b11+b22+eig_spread);
+		eig_min = 0.5*(b11+b22-eig_spread);
+		eig_max = eig_max<0.0 ? 0.0 : (eig_max>1.0 ? 1.0 : eig_max);
+		eig_min = eig_min<0.0 ? 0.0 : (eig_min>1.0 ? 1.0 : eig_min);
+		f_max = 1.0/(1.0+sqrt(1.0-eig_max));
+		f_min = 1.0/(1.0+sqrt(1.0-eig_min));
+		if(eig_max-eig_min>1e-12)
+			{
+			f_offdiag = (f_max-f_min)/(eig_max-eig_min);
+			f_diag = f_min - f_offdiag*eig_min;
+			}
+		else
+			{
+			f_diag = 0.5*(f_max+f_min);
+			f_offdiag = 0.0;
+			}
+		c11 = f_diag + f_offdiag*b11;
+		c12 = f_offdiag*b12;
+		c22 = f_diag + f_offdiag*b22;
+
+		for(kk=0; kk<nux; kk++)
+			{
+			sum_lower = 0.0;
+			sum_upper = 0.0;
+			for(ii=0; ii<ncon; ii++)
+				{
+				if(idxs_rev[ii]!=slack_idx)
+					continue;
+				col = ii<nb ? nux+idxb[ii] : 2*nux+ii-nb;
+				sum_lower += BLASFEO_MATEL(lq0, kk, col)*z_lower[ii];
+				sum_upper += BLASFEO_MATEL(lq0, kk, col)*z_upper[ii];
+				}
+			BLASFEO_MATEL(U, kk, 0) = sum_lower;
+			BLASFEO_MATEL(U, kk, 1) = sum_upper;
+			}
+
+		for(ii=0; ii<ncon; ii++)
+			{
+			if(idxs_rev[ii]!=slack_idx)
+				continue;
+			col = ii<nb ? nux+idxb[ii] : 2*nux+ii-nb;
+			coeff_lower = c11*z_lower[ii] + c12*z_upper[ii];
+			coeff_upper = c12*z_lower[ii] + c22*z_upper[ii];
+			for(kk=0; kk<nux; kk++)
+				BLASFEO_MATEL(lq0, kk, col) -= BLASFEO_MATEL(U, kk, 0)*coeff_lower + BLASFEO_MATEL(U, kk, 1)*coeff_upper;
+			}
+		}
+
+	return;
+
+	}
+
+
+
+// H: hessian to update for the shared slacks, NULL in the LQ factorization
+static void COND_SLACKS_FACT_SOLVE(int ss, struct TREE_OCP_QP *qp, struct TREE_OCP_QP_SOL *qp_sol, struct TREE_OCP_QP_IPM_ARG *arg, struct TREE_OCP_QP_IPM_WS *ws, struct STRMAT *H)
 	{
 
 	int ii, idx;
+	int has_shared = SLACK_COUNT(ss, qp, ws)>0;
+	int *cnt = ws->slack_cnt + ws->slack_cnt_off[ss];
 
 	int nx0 = qp->dim->nx[ss];
 	int nu0 = qp->dim->nu[ss];
@@ -235,8 +462,11 @@ static void COND_SLACKS_FACT_SOLVE(int ss, struct TREE_OCP_QP *qp, struct TREE_O
 			{
 			tmp0 = ptr_dux[nu0+nx0+idx]*ptr_Zs_inv[0+idx];
 			tmp1 = ptr_dux[nu0+nx0+ns0+idx]*ptr_Zs_inv[ns0+idx];
-			ptr_tmp0[ii] = ptr_tmp0[ii] - ptr_tmp0[ii]*ptr_Zs_inv[0+idx]*ptr_tmp0[ii];
-			ptr_tmp1[ii] = ptr_tmp1[ii] - ptr_tmp1[ii]*ptr_Zs_inv[ns0+idx]*ptr_tmp1[ii];
+			if(cnt[idx]<2) // not shared
+				{
+				ptr_tmp0[ii] = ptr_tmp0[ii] - ptr_tmp0[ii]*ptr_Zs_inv[0+idx]*ptr_tmp0[ii];
+				ptr_tmp1[ii] = ptr_tmp1[ii] - ptr_tmp1[ii]*ptr_Zs_inv[ns0+idx]*ptr_tmp1[ii];
+				}
 			ptr_tmp2[ii] = ptr_tmp2[ii] - ptr_Gamma[0+ii]*tmp0;
 			ptr_tmp3[ii] = ptr_tmp3[ii] - ptr_Gamma[nb0+ng0+ii]*tmp1;
 			}
@@ -264,6 +494,9 @@ static void COND_SLACKS_FACT_SOLVE(int ss, struct TREE_OCP_QP *qp, struct TREE_O
 			}
 		}
 	#endif
+
+	if(has_shared && H!=NULL)
+		ADD_SHARED_SLACK_HESSIAN(ss, qp, ws, H);
 
 	AXPY(nb0+ng0,  1.0, tmp_nbgM+1, 0, tmp_nbgM+0, 0, tmp_nbgM+0, 0);
 	AXPY(nb0+ng0, -1.0, tmp_nbgM+3, 0, tmp_nbgM+2, 0, tmp_nbgM+1, 0);
@@ -530,7 +763,7 @@ void TREE_OCP_QP_FACT_SOLVE_KKT_STEP(struct TREE_OCP_QP *qp, struct TREE_OCP_QP_
 
 		if(ns[idx]>0)
 			{
-			COND_SLACKS_FACT_SOLVE(idx, qp, qp_sol, arg, ws);
+			COND_SLACKS_FACT_SOLVE(idx, qp, qp_sol, arg, ws, L+idx);
 			}
 		else if(nb[idx]+ng[idx]>0)
 			{
@@ -704,7 +937,7 @@ void TREE_OCP_QP_FACT_LQ_SOLVE_KKT_STEP(struct TREE_OCP_QP *qp, struct TREE_OCP_
 
 		if(ns[idx]>0)
 			{
-			COND_SLACKS_FACT_SOLVE(idx, qp, qp_sol, arg, ws);
+			COND_SLACKS_FACT_SOLVE(idx, qp, qp_sol, arg, ws, NULL);
 			}
 		else if(nb[idx]+ng[idx]>0)
 			{
@@ -734,9 +967,14 @@ void TREE_OCP_QP_FACT_LQ_SOLVE_KKT_STEP(struct TREE_OCP_QP *qp, struct TREE_OCP_
 			GEMM_R_DIAG(nu[idx]+nx[idx], ng[idx], 1.0, DCt+idx, 0, 0, tmp_nbgM+0, nb[idx], 0.0, lq0, 0, 2*nu[idx]+2*nx[idx], lq0, 0, 2*nu[idx]+2*nx[idx]);
 			GEMV_N(nu[idx]+nx[idx], ng[idx], 1.0, DCt+idx, 0, 0, tmp_nbgM+1, nb[idx], 1.0, dux+idx, 0, dux+idx, 0);
 			}
+		if(ns[idx]>0 && SLACK_COUNT(idx, qp, ws)>0)
+			TRANSFORM_SHARED_SLACKS_LQ(idx, qp, ws, lq0);
 
 #if defined(LA_HIGH_PERFORMANCE) | defined(LA_REFERENCE)
-		GELQF_PD_LLA(nu[idx]+nx[idx], ng[idx], L+idx, 0, 0, lq0, 0, nu[idx]+nx[idx], lq0, 0, 2*nu[idx]+2*nx[idx], lq_work0); // TODO reduce lq1 size !!!
+		if(ns[idx]>0 && SLACK_COUNT(idx, qp, ws)>0) // box columns not lower triangular any more
+			GELQF_PD_LA(nu[idx]+nx[idx], nu[idx]+nx[idx]+ng[idx], L+idx, 0, 0, lq0, 0, nu[idx]+nx[idx], lq_work0);
+		else
+			GELQF_PD_LLA(nu[idx]+nx[idx], ng[idx], L+idx, 0, 0, lq0, 0, nu[idx]+nx[idx], lq0, 0, 2*nu[idx]+2*nx[idx], lq_work0); // TODO reduce lq1 size !!!
 #else
 		TRCP_L(nu[idx]+nx[idx], L+idx, 0, 0, lq0, 0, 0);
 		GELQF(nu[idx]+nx[idx], 2*nu[idx]+2*nx[idx]+ng[idx], lq0, 0, 0, lq0, 0, 0, lq_work0);
