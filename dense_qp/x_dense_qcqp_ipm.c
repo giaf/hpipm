@@ -1399,6 +1399,7 @@ void DENSE_QCQP_IPM_SOLVE(struct DENSE_QCQP *qcqp, struct DENSE_QCQP_SOL *qcqp_s
 
 	// reset flags in workspace
 	qp_ws->use_hess_fact = 0;
+	qp_ws->slack_n_shared = -1; // recomputed at the first factorization
 	qp_ws->use_A_fact = 0;
 	qp_ws->npd_hess = 0;
 	qp_ws->last_lq_fact = 0;
