@@ -151,6 +151,7 @@ struct s_dense_qp_ipm_ws
 	int *ipiv_e;
 	int *ipiv_e1;
 	int *d_mask_idxe; // encoding original d_mask indexed by idxe: 00 no bound, 01 lower, 10 upper, 11 both
+	int *slack_cnt; // number of constraints per slack
 	void *lq_work0;
 	void *lq_work1;
 	void *lq_work_null;
@@ -162,6 +163,7 @@ struct s_dense_qp_ipm_ws
 	int stat_m; // numer of recorded stat per ipm iter
 	int scale;
 	int use_hess_fact;
+	int slack_n_shared; // number of shared slacks, -1 if not counted yet
 	int use_A_fact;
 	int status;
 	int lq_fact; // cache from arg
