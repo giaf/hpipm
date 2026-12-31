@@ -501,10 +501,237 @@ printf("\nA_LQ * A_Q - A max err %e\n", max_err);
 
 
 
-static void COND_SLACKS_FACT_SOLVE(struct DENSE_QP *qp, struct DENSE_QP_SOL *qp_sol, struct DENSE_QP_IPM_ARG *arg, struct DENSE_QP_IPM_WS *ws)
+// constraints per slack, computed once per solve
+static int SLACK_COUNT(struct DENSE_QP *qp, struct DENSE_QP_IPM_WS *ws)
+	{
+	if(ws->slack_n_shared>=0)
+		return ws->slack_n_shared;
+	int ii, idx;
+	int ncon = qp->dim->nb + qp->dim->ng;
+	int ns = qp->dim->ns;
+	int *idxs_rev = qp->idxs_rev;
+	int *cnt = ws->slack_cnt;
+	int n_shared = 0;
+	for(idx=0; idx<ns; idx++)
+		cnt[idx] = 0;
+	for(ii=0; ii<ncon; ii++)
+		{
+		idx = idxs_rev[ii];
+		if(idx>=0)
+			cnt[idx]++;
+		}
+	for(idx=0; idx<ns; idx++)
+		if(cnt[idx]>1)
+			n_shared++;
+	ws->slack_n_shared = n_shared;
+	return n_shared;
+	}
+
+
+
+// H -= W W', with columns sqrt(Zs_inv_k) * sum_i Gamma_i a_i for each shared slack k and side
+static void ADD_SHARED_SLACK_HESSIAN(struct DENSE_QP *qp, struct DENSE_QP_IPM_WS *ws, struct STRMAT *H)
+	{
+	int ii, jj, jc, slack_idx, col, first;
+	int nv = qp->dim->nv;
+	int nb = qp->dim->nb;
+	int ncon = nb + qp->dim->ng;
+	int ns = qp->dim->ns;
+	int *idxs_rev = qp->idxs_rev;
+	int *idxb = qp->idxb;
+	int *cnt = ws->slack_cnt;
+	struct STRMAT *Ct = qp->Ct;
+	struct STRMAT *W = ws->Ctx; // at least 2 columns
+	int col_max = W->n;
+	REAL *ptr_Gamma = (ws->Gamma)->pa;
+	REAL *ptr_Zs_inv = (ws->Zs_inv)->pa;
+	REAL scale0, scale1, gam0, gam1, a;
+
+	if(nv==0)
+		return;
+
+	col = 0;
+	for(slack_idx=0; slack_idx<ns; slack_idx++)
+		{
+		if(cnt[slack_idx]<2)
+			continue;
+		if(col+2>col_max)
+			{
+			SYRK_LN(nv, col, -1.0, W, 0, 0, W, 0, 0, 1.0, H, 0, 0, H, 0, 0);
+			col = 0;
+			}
+		scale0 = sqrt(ptr_Zs_inv[slack_idx]);
+		scale1 = sqrt(ptr_Zs_inv[ns+slack_idx]);
+		first = 1;
+		for(ii=0; ii<ncon; ii++)
+			{
+			if(idxs_rev[ii]!=slack_idx)
+				continue;
+			gam0 = scale0*ptr_Gamma[ii];
+			gam1 = scale1*ptr_Gamma[ncon+ii];
+			if(ii<nb)
+				{
+				if(first)
+					{
+					for(jj=0; jj<nv; jj++)
+						{
+						MATEL(W, jj, col) = 0.0;
+						MATEL(W, jj, col+1) = 0.0;
+						}
+					}
+				MATEL(W, idxb[ii], col) += gam0;
+				MATEL(W, idxb[ii], col+1) += gam1;
+				}
+			else
+				{
+				jc = ii-nb;
+				if(first)
+					{
+					for(jj=0; jj<nv; jj++)
+						{
+						a = MATEL(Ct, jj, jc);
+						MATEL(W, jj, col) = gam0*a;
+						MATEL(W, jj, col+1) = gam1*a;
+						}
+					}
+				else
+					{
+					for(jj=0; jj<nv; jj++)
+						{
+						a = MATEL(Ct, jj, jc);
+						MATEL(W, jj, col) += gam0*a;
+						MATEL(W, jj, col+1) += gam1*a;
+						}
+					}
+				}
+			first = 0;
+			}
+		col += 2;
+		}
+	if(col>0)
+		SYRK_LN(nv, col, -1.0, W, 0, 0, W, 0, 0, 1.0, H, 0, 0, H, 0, 0);
+
+	return;
+
+	}
+
+
+
+// LQ counterpart of ADD_SHARED_SLACK_HESSIAN: for each shared slack, M <- M (I - Z C Z') with
+// M columns of lq1 of its constraints, M Z = W, B = Z' Z (2x2), C = f(B), f(l) = 1/(1+sqrt(1-l))
+static void TRANSFORM_SHARED_SLACKS_LQ(struct DENSE_QP *qp, struct DENSE_QP_IPM_WS *ws, struct STRMAT *lq1)
+	{
+	int ii, kk, col, slack_idx;
+	int nv = qp->dim->nv;
+	int nb = qp->dim->nb;
+	int ncon = nb + qp->dim->ng;
+	int ns = qp->dim->ns;
+	int *idxs_rev = qp->idxs_rev;
+	int *idxb = qp->idxb;
+	int *cnt = ws->slack_cnt;
+	struct STRMAT *U = ws->Ctx; // at least 2 columns
+	REAL *ptr_Gamma = (ws->Gamma)->pa;
+	REAL *ptr_Zs_inv = (ws->Zs_inv)->pa;
+	REAL *z_lower = (ws->tmp_nbg+2)->pa;
+	REAL *z_upper = (ws->tmp_nbg+3)->pa;
+	REAL inv_d_lower, inv_d_upper, gamma_lower, gamma_upper, gamma_sum;
+	REAL b11, b12, b22, c11, c12, c22;
+	REAL eig_spread, eig_max, eig_min, f_max, f_min, f_diag, f_offdiag;
+	REAL sum_lower, sum_upper, coeff_lower, coeff_upper;
+
+	if(nv==0)
+		return;
+
+	for(slack_idx=0; slack_idx<ns; slack_idx++)
+		{
+		if(cnt[slack_idx]<2)
+			continue;
+
+		inv_d_lower = ptr_Zs_inv[slack_idx];
+		inv_d_upper = ptr_Zs_inv[ns+slack_idx];
+		b11 = 0.0;
+		b12 = 0.0;
+		b22 = 0.0;
+		for(ii=0; ii<ncon; ii++)
+			{
+			z_lower[ii] = 0.0;
+			z_upper[ii] = 0.0;
+			if(idxs_rev[ii]!=slack_idx)
+				continue;
+			gamma_lower = ptr_Gamma[ii];
+			gamma_upper = ptr_Gamma[ncon+ii];
+			gamma_sum = gamma_lower + gamma_upper;
+			if(gamma_sum<=0.0)
+				continue;
+			z_lower[ii] = sqrt(gamma_lower/gamma_sum)*sqrt(gamma_lower*inv_d_lower);
+			z_upper[ii] = sqrt(gamma_upper/gamma_sum)*sqrt(gamma_upper*inv_d_upper);
+			b11 += z_lower[ii]*z_lower[ii];
+			b12 += z_lower[ii]*z_upper[ii];
+			b22 += z_upper[ii]*z_upper[ii];
+			}
+
+		eig_spread = sqrt((b11-b22)*(b11-b22) + 4.0*b12*b12);
+		eig_max = 0.5*(b11+b22+eig_spread);
+		eig_min = 0.5*(b11+b22-eig_spread);
+		eig_max = eig_max<0.0 ? 0.0 : (eig_max>1.0 ? 1.0 : eig_max);
+		eig_min = eig_min<0.0 ? 0.0 : (eig_min>1.0 ? 1.0 : eig_min);
+		f_max = 1.0/(1.0+sqrt(1.0-eig_max));
+		f_min = 1.0/(1.0+sqrt(1.0-eig_min));
+		if(eig_max-eig_min>1e-12)
+			{
+			f_offdiag = (f_max-f_min)/(eig_max-eig_min);
+			f_diag = f_min - f_offdiag*eig_min;
+			}
+		else
+			{
+			f_diag = 0.5*(f_max+f_min);
+			f_offdiag = 0.0;
+			}
+		c11 = f_diag + f_offdiag*b11;
+		c12 = f_offdiag*b12;
+		c22 = f_diag + f_offdiag*b22;
+
+		for(kk=0; kk<nv; kk++)
+			{
+			sum_lower = 0.0;
+			sum_upper = 0.0;
+			for(ii=0; ii<ncon; ii++)
+				{
+				if(idxs_rev[ii]!=slack_idx)
+					continue;
+				col = ii<nb ? nv+idxb[ii] : 2*nv+ii-nb;
+				sum_lower += MATEL(lq1, kk, col)*z_lower[ii];
+				sum_upper += MATEL(lq1, kk, col)*z_upper[ii];
+				}
+			MATEL(U, kk, 0) = sum_lower;
+			MATEL(U, kk, 1) = sum_upper;
+			}
+
+		for(ii=0; ii<ncon; ii++)
+			{
+			if(idxs_rev[ii]!=slack_idx)
+				continue;
+			col = ii<nb ? nv+idxb[ii] : 2*nv+ii-nb;
+			coeff_lower = c11*z_lower[ii] + c12*z_upper[ii];
+			coeff_upper = c12*z_lower[ii] + c22*z_upper[ii];
+			for(kk=0; kk<nv; kk++)
+				MATEL(lq1, kk, col) -= MATEL(U, kk, 0)*coeff_lower + MATEL(U, kk, 1)*coeff_upper;
+			}
+		}
+
+	return;
+
+	}
+
+
+
+// H: hessian to update for the shared slacks, NULL in the LQ factorization
+static void COND_SLACKS_FACT_SOLVE(struct DENSE_QP *qp, struct DENSE_QP_SOL *qp_sol, struct DENSE_QP_IPM_ARG *arg, struct DENSE_QP_IPM_WS *ws, struct STRMAT *H)
 	{
 
 	int ii, idx;
+	int has_shared = SLACK_COUNT(qp, ws)>0;
+	int *cnt = ws->slack_cnt;
 
 	int nv = qp->dim->nv;
 	int nb = qp->dim->nb;
@@ -577,8 +804,11 @@ static void COND_SLACKS_FACT_SOLVE(struct DENSE_QP *qp, struct DENSE_QP_SOL *qp_
 			{
 			tmp0 = ptr_dv[nv+idx]*ptr_Zs_inv[0+idx];
 			tmp1 = ptr_dv[nv+ns+idx]*ptr_Zs_inv[ns+idx];
-			ptr_tmp0[ii] = ptr_tmp0[ii] - ptr_tmp0[ii]*ptr_Zs_inv[0+idx]*ptr_tmp0[ii];
-			ptr_tmp1[ii] = ptr_tmp1[ii] - ptr_tmp1[ii]*ptr_Zs_inv[ns+idx]*ptr_tmp1[ii];
+			if(cnt[idx]<2) // not shared
+				{
+				ptr_tmp0[ii] = ptr_tmp0[ii] - ptr_tmp0[ii]*ptr_Zs_inv[0+idx]*ptr_tmp0[ii];
+				ptr_tmp1[ii] = ptr_tmp1[ii] - ptr_tmp1[ii]*ptr_Zs_inv[ns+idx]*ptr_tmp1[ii];
+				}
 			ptr_tmp2[ii] = ptr_tmp2[ii] - ptr_Gamma[0+ii]*tmp0;
 			ptr_tmp3[ii] = ptr_tmp3[ii] - ptr_Gamma[nb+ng+ii]*tmp1;
 			}
@@ -607,6 +837,9 @@ static void COND_SLACKS_FACT_SOLVE(struct DENSE_QP *qp, struct DENSE_QP_SOL *qp_
 		}
 	#endif
 
+	if(has_shared && H!=NULL)
+		ADD_SHARED_SLACK_HESSIAN(qp, ws, H);
+
 	AXPY(nb+ng,  1.0, tmp_nbg+1, 0, tmp_nbg+0, 0, tmp_nbg+0, 0);
 	AXPY(nb+ng, -1.0, tmp_nbg+3, 0, tmp_nbg+2, 0, tmp_nbg+1, 0);
 
@@ -616,10 +849,13 @@ static void COND_SLACKS_FACT_SOLVE(struct DENSE_QP *qp, struct DENSE_QP_SOL *qp_
 
 
 
-static void COND_SLACKS_FACT(struct DENSE_QP *qp, struct DENSE_QP_IPM_ARG *arg, struct DENSE_QP_IPM_WS *ws)
+// H: hessian to update for the shared slacks, NULL in the LQ factorization
+static void COND_SLACKS_FACT(struct DENSE_QP *qp, struct DENSE_QP_IPM_ARG *arg, struct DENSE_QP_IPM_WS *ws, struct STRMAT *H)
 	{
 
 	int ii, idx;
+	int has_shared = SLACK_COUNT(qp, ws)>0;
+	int *cnt = ws->slack_cnt;
 
 	int nv = qp->dim->nv;
 	int nb = qp->dim->nb;
@@ -672,8 +908,11 @@ static void COND_SLACKS_FACT(struct DENSE_QP *qp, struct DENSE_QP_IPM_ARG *arg, 
 		idx = idxs_rev[ii];
 		if(idx!=-1)
 			{
-			ptr_tmp0[ii] = ptr_tmp0[ii] - ptr_tmp0[ii]*ptr_Zs_inv[0+idx]*ptr_tmp0[ii];
-			ptr_tmp1[ii] = ptr_tmp1[ii] - ptr_tmp1[ii]*ptr_Zs_inv[ns+idx]*ptr_tmp1[ii];
+			if(cnt[idx]<2) // not shared
+				{
+				ptr_tmp0[ii] = ptr_tmp0[ii] - ptr_tmp0[ii]*ptr_Zs_inv[0+idx]*ptr_tmp0[ii];
+				ptr_tmp1[ii] = ptr_tmp1[ii] - ptr_tmp1[ii]*ptr_Zs_inv[ns+idx]*ptr_tmp1[ii];
+				}
 			}
 		}
 	#else // old version, not working for a slack entering in multiple constraints
@@ -693,6 +932,9 @@ static void COND_SLACKS_FACT(struct DENSE_QP *qp, struct DENSE_QP_IPM_ARG *arg, 
 			}
 		}
 	#endif
+
+	if(has_shared && H!=NULL)
+		ADD_SHARED_SLACK_HESSIAN(qp, ws, H);
 
 	AXPY(nb+ng,  1.0, tmp_nbg+1, 0, tmp_nbg+0, 0, tmp_nbg+0, 0);
 
@@ -955,7 +1197,7 @@ void DENSE_QP_FACT_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_IPM_ARG *arg, s
 
 			if(ns>0)
 				{
-				COND_SLACKS_FACT(qp, arg, ws);
+				COND_SLACKS_FACT(qp, arg, ws, Lv);
 				}
 			else if(nb+ng>0)
 				{
@@ -990,7 +1232,7 @@ void DENSE_QP_FACT_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_IPM_ARG *arg, s
 
 				if(ns>0)
 					{
-					COND_SLACKS_FACT(qp, arg, ws);
+					COND_SLACKS_FACT(qp, arg, ws, Lv);
 					}
 				else if(nb+ng>0)
 					{
@@ -1053,7 +1295,7 @@ void DENSE_QP_FACT_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_IPM_ARG *arg, s
 
 				if(ns>0)
 					{
-					COND_SLACKS_FACT(qp, arg, ws);
+					COND_SLACKS_FACT(qp, arg, ws, Lv);
 					}
 				else if(nb+ng>0)
 					{
@@ -1094,7 +1336,7 @@ void DENSE_QP_FACT_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_IPM_ARG *arg, s
 
 			if(ns>0)
 				{
-				COND_SLACKS_FACT(qp, arg, ws);
+				COND_SLACKS_FACT(qp, arg, ws, Lv);
 				}
 			else if(nb+ng>0)
 				{
@@ -1134,7 +1376,7 @@ void DENSE_QP_FACT_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_IPM_ARG *arg, s
 
 			if(ns>0)
 				{
-				COND_SLACKS_FACT(qp, arg, ws);
+				COND_SLACKS_FACT(qp, arg, ws, Lv);
 				}
 			else if(nb+ng>0)
 				{
@@ -1372,7 +1614,7 @@ printf("\nA_LQ * A_Q - A max err %e\n", max_err);
 
 			if(ns>0)
 				{
-				COND_SLACKS_FACT_SOLVE(qp, qp_sol, arg, ws);
+				COND_SLACKS_FACT_SOLVE(qp, qp_sol, arg, ws, Lv);
 				}
 			else if(nb+ng>0)
 				{
@@ -1445,7 +1687,7 @@ printf("\nA_LQ * A_Q - A max err %e\n", max_err);
 
 				if(ns>0)
 					{
-					COND_SLACKS_FACT_SOLVE(qp, qp_sol, arg, ws);
+					COND_SLACKS_FACT_SOLVE(qp, qp_sol, arg, ws, Lv);
 					}
 				else if(nb+ng>0)
 					{
@@ -1566,7 +1808,7 @@ printf("\nA_LQ * A_Q - A max err %e\n", max_err);
 
 				if(ns>0)
 					{
-					COND_SLACKS_FACT_SOLVE(qp, qp_sol, arg, ws);
+					COND_SLACKS_FACT_SOLVE(qp, qp_sol, arg, ws, Lv);
 					}
 				else if(nb+ng>0)
 					{
@@ -1660,7 +1902,7 @@ printf("\nA_LQ * A_Q - A max err %e\n", max_err);
 
 			if(ns>0)
 				{
-				COND_SLACKS_FACT_SOLVE(qp, qp_sol, arg, ws);
+				COND_SLACKS_FACT_SOLVE(qp, qp_sol, arg, ws, Lv);
 				}
 			else if(nb+ng>0)
 				{
@@ -1730,7 +1972,7 @@ printf("\nA_LQ * A_Q - A max err %e\n", max_err);
 
 			if(ns>0)
 				{
-				COND_SLACKS_FACT_SOLVE(qp, qp_sol, arg, ws);
+				COND_SLACKS_FACT_SOLVE(qp, qp_sol, arg, ws, Lv);
 				}
 			else if(nb+ng>0)
 				{
@@ -2092,7 +2334,7 @@ void DENSE_QP_FACT_LQ_SOLVE_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_SOL *q
 
 			if(ns>0)
 				{
-				COND_SLACKS_FACT_SOLVE(qp, qp_sol, arg, ws);
+				COND_SLACKS_FACT_SOLVE(qp, qp_sol, arg, ws, Lv);
 				}
 			else if(nb+ng>0)
 				{
@@ -2155,7 +2397,7 @@ void DENSE_QP_FACT_LQ_SOLVE_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_SOL *q
 
 			if(ns>0)
 				{
-				COND_SLACKS_FACT_SOLVE(qp, qp_sol, arg, ws);
+				COND_SLACKS_FACT_SOLVE(qp, qp_sol, arg, ws, NULL);
 				}
 			else if(nb+ng>0)
 				{
@@ -2185,6 +2427,8 @@ void DENSE_QP_FACT_LQ_SOLVE_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_SOL *q
 				GEMM_ND(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, lq1, 0, nv+nv, lq1, 0, nv+nv);
 				GEMV_N(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+1, nb, 1.0, lv, 0, lv, 0);
 				}
+			if(ns>0 && SLACK_COUNT(qp, ws)>0)
+				TRANSFORM_SHARED_SLACKS_LQ(qp, ws, lq1);
 
 //		DIARE(nv, arg->reg_prim, lq1, 0, nv);
 
@@ -2199,7 +2443,10 @@ void DENSE_QP_FACT_LQ_SOLVE_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_SOL *q
 	//		GELQF_PD_LLA(nv, ng, lq1, 0, 0, lq1, 0, nv, lq1, 0, 2*nv, lq_work1);
 	//		TRCP_L(nv, lq1, 0, 0, Lv, 0, 0);
 			TRCP_L(nv, Lv+1, 0, 0, Lv, 0, 0);
-			GELQF_PD_LLA(nv, ng, Lv, 0, 0, lq1, 0, nv, lq1, 0, 2*nv, lq_work1); // TODO reduce lq1 size !!!
+			if(ns>0 && SLACK_COUNT(qp, ws)>0) // box columns not lower triangular any more
+				GELQF_PD_LA(nv, nv+ng, Lv, 0, 0, lq1, 0, nv, lq_work1);
+			else
+				GELQF_PD_LLA(nv, ng, Lv, 0, 0, lq1, 0, nv, lq1, 0, 2*nv, lq_work1); // TODO reduce lq1 size !!!
 #else // LA_BLAS_WRAPPER
 			TRCP_L(nv, Lv+1, 0, 0, lq1, 0, 0);
 			GELQF(nv, nv+nv+ng, lq1, 0, 0, lq1, 0, 0, lq_work1);
@@ -2297,7 +2544,7 @@ void DENSE_QP_FACT_LQ_SOLVE_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_SOL *q
 
 		if(ns>0)
 			{
-			COND_SLACKS_FACT_SOLVE(qp, qp_sol, arg, ws);
+			COND_SLACKS_FACT_SOLVE(qp, qp_sol, arg, ws, NULL);
 			}
 		else if(nb+ng>0)
 			{
@@ -2327,6 +2574,8 @@ void DENSE_QP_FACT_LQ_SOLVE_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_SOL *q
 			GEMM_ND(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+0, nb, 0.0, lq1, 0, nv+nv, lq1, 0, nv+nv);
 			GEMV_N(nv, ng, 1.0, Ct, 0, 0, tmp_nbg+1, nb, 1.0, lv, 0, lv, 0);
 			}
+		if(ns>0 && SLACK_COUNT(qp, ws)>0)
+			TRANSFORM_SHARED_SLACKS_LQ(qp, ws, lq1);
 
 //		DIARE(nv, arg->reg_prim, lq1, 0, nv);
 
@@ -2337,7 +2586,10 @@ void DENSE_QP_FACT_LQ_SOLVE_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_SOL *q
 //		GELQF_PD_LLA(nv, ng, lq1, 0, 0, lq1, 0, nv, lq1, 0, 2*nv, lq_work1);
 //		TRCP_L(nv, lq1, 0, 0, Lv, 0, 0);
 		TRCP_L(nv, Lv+1, 0, 0, Lv, 0, 0);
-		GELQF_PD_LLA(nv, ng, Lv, 0, 0, lq1, 0, nv, lq1, 0, 2*nv, lq_work1); // TODO reduce lq1 size !!!
+		if(ns>0 && SLACK_COUNT(qp, ws)>0) // box columns not lower triangular any more
+			GELQF_PD_LA(nv, nv+ng, Lv, 0, 0, lq1, 0, nv, lq_work1);
+		else
+			GELQF_PD_LLA(nv, ng, Lv, 0, 0, lq1, 0, nv, lq1, 0, 2*nv, lq_work1); // TODO reduce lq1 size !!!
 #elif defined(LA_REFERENCE)
 //		TRCP_L(nv, Lv+1, 0, 0, lq1, 0, 0);
 //		GELQF_PD(nv, nv+nv+ng, lq1, 0, 0, lq1, 0, 0, lq_work1);
@@ -2345,7 +2597,10 @@ void DENSE_QP_FACT_LQ_SOLVE_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_SOL *q
 //		GELQF_PD_LLA(nv, ng, lq1, 0, 0, lq1, 0, nv, lq1, 0, 2*nv, lq_work1);
 //		TRCP_L(nv, lq1, 0, 0, Lv, 0, 0);
 		TRCP_L(nv, Lv+1, 0, 0, Lv, 0, 0);
-		GELQF_PD_LLA(nv, ng, Lv, 0, 0, lq1, 0, nv, lq1, 0, 2*nv, lq_work1); // TODO reduce lq1 size !!!
+		if(ns>0 && SLACK_COUNT(qp, ws)>0) // box columns not lower triangular any more
+			GELQF_PD_LA(nv, nv+ng, Lv, 0, 0, lq1, 0, nv, lq_work1);
+		else
+			GELQF_PD_LLA(nv, ng, Lv, 0, 0, lq1, 0, nv, lq1, 0, 2*nv, lq_work1); // TODO reduce lq1 size !!!
 #else // LA_BLAS_WRAPPER
 		TRCP_L(nv, Lv+1, 0, 0, lq1, 0, 0);
 		GELQF(nv, nv+nv+ng, lq1, 0, 0, lq1, 0, 0, lq_work1);
@@ -2457,7 +2712,7 @@ void DENSE_QP_FACT_SOLVE_LU_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_SOL *q
 
 			if(ns>0)
 				{
-				COND_SLACKS_FACT_SOLVE(qp, qp_sol, arg, ws);
+				COND_SLACKS_FACT_SOLVE(qp, qp_sol, arg, ws, Lv);
 				}
 			else if(nb+ng>0)
 				{
@@ -2543,7 +2798,7 @@ void DENSE_QP_FACT_SOLVE_LU_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_SOL *q
 
 			if(ns>0)
 				{
-				COND_SLACKS_FACT_SOLVE(qp, qp_sol, arg, ws);
+				COND_SLACKS_FACT_SOLVE(qp, qp_sol, arg, ws, Lv);
 				}
 			else if(nb+ng>0)
 				{
@@ -2614,7 +2869,7 @@ void DENSE_QP_FACT_SOLVE_LU_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_SOL *q
 
 			if(ns>0)
 				{
-				COND_SLACKS_FACT_SOLVE(qp, qp_sol, arg, ws);
+				COND_SLACKS_FACT_SOLVE(qp, qp_sol, arg, ws, Lv);
 				}
 			else if(nb+ng>0)
 				{
@@ -2664,7 +2919,7 @@ void DENSE_QP_FACT_SOLVE_LU_KKT_STEP(struct DENSE_QP *qp, struct DENSE_QP_SOL *q
 
 			if(ns>0)
 				{
-				COND_SLACKS_FACT_SOLVE(qp, qp_sol, arg, ws);
+				COND_SLACKS_FACT_SOLVE(qp, qp_sol, arg, ws, Lv);
 				}
 			else if(nb+ng>0)
 				{

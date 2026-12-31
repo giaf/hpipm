@@ -119,6 +119,9 @@ struct s_tree_ocp_qp_ipm_ws
 	struct blasfeo_svec *tmp_m;
 	float *stat; // convergence statistics
 	int *use_hess_fact;
+	int *slack_cnt; // number of constraints per slack, all nodes
+	int *slack_cnt_off; // offset of each node in slack_cnt
+	int *slack_n_shared; // number of shared slacks per node, -1 if not counted yet
 	void *lq_work0;
 	float qp_res[4]; // infinity norm of residuals
 	int iter; // iteration number

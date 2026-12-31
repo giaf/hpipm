@@ -774,7 +774,7 @@ hpipm_size_t DENSE_QP_IPM_WS_MEMSIZE(struct DENSE_QP_DIM *dim, struct DENSE_QP_I
 	size += 2*SIZE_STRMAT(nv+1, nv); // Lv
 	size += 1*SIZE_STRMAT(ne, nv); // AL
 	size += 1*SIZE_STRMAT(ne, ne); // Le
-	size += 1*SIZE_STRMAT(nv+1, ng); // Ctx
+	size += 1*SIZE_STRMAT(nv+1, ng>2 ? ng : 2); // Ctx (at least 2 columns: scratch for shared slacks)
 	size += 1*SIZE_STRVEC(2*nb+2*ng+2*ns); // tmp_m
 	size += ne>0 ? 1*GELQF_WORKSIZE(ne, nv) : 0; // lq_work_null
 	size += 1*SIZE_STRVEC(nv); // tmp_nv
@@ -830,6 +830,7 @@ hpipm_size_t DENSE_QP_IPM_WS_MEMSIZE(struct DENSE_QP_DIM *dim, struct DENSE_QP_I
 		}
 
 	size += (nbe+nge)*sizeof(int); // d_mask_idxe
+	size += ns*sizeof(int); // slack_cnt
 
 	// cache value of stat_max used for memory allocation
 	// XXX needed ??? in ocp qp there is not !!!
@@ -1054,6 +1055,9 @@ void DENSE_QP_IPM_WS_CREATE(struct DENSE_QP_DIM *dim, struct DENSE_QP_IPM_ARG *a
 	workspace->d_mask_idxe = i_ptr;
 	i_ptr += nbe+nge;
 
+	workspace->slack_cnt = i_ptr;
+	i_ptr += ns;
+
 
 	// align to typical cache line size
 	s_ptr = (hpipm_size_t) i_ptr;
@@ -1087,7 +1091,7 @@ void DENSE_QP_IPM_WS_CREATE(struct DENSE_QP_DIM *dim, struct DENSE_QP_IPM_ARG *a
 	CREATE_STRMAT(ne, ne, workspace->Le, c_ptr);
 	c_ptr += workspace->Le->memsize;
 
-	CREATE_STRMAT(nv+1, ng, workspace->Ctx, c_ptr);
+	CREATE_STRMAT(nv+1, ng>2 ? ng : 2, workspace->Ctx, c_ptr);
 	c_ptr += workspace->Ctx->memsize;
 
 	if(arg->lq_fact>0)
@@ -1267,6 +1271,7 @@ void DENSE_QP_IPM_WS_CREATE(struct DENSE_QP_DIM *dim, struct DENSE_QP_IPM_ARG *a
 
 	// initialize flags
 	workspace->use_hess_fact = 0;
+	workspace->slack_n_shared = -1;
 	workspace->use_A_fact = 0;
 
 	workspace->preg_last = 0.0;
@@ -2686,6 +2691,7 @@ exit(1);
 
 	// reset flags in workspace
 	ws->use_hess_fact = 0;
+	ws->slack_n_shared = -1; // recomputed at the first factorization
 	ws->use_A_fact = 0;
 	ws->npd_hess = 0;
 	ws->last_lq_fact = 0;

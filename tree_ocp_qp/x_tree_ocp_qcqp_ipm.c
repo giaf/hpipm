@@ -1548,7 +1548,10 @@ void TREE_OCP_QCQP_IPM_SOLVE(struct TREE_OCP_QCQP *qcqp, struct TREE_OCP_QCQP_SO
 
 	// reset flags in workspace
 	for(ii=0; ii<Nn; ii++)
+		{
 		qp_ws->use_hess_fact[ii] = 0;
+		qp_ws->slack_n_shared[ii] = -1; // recomputed at the first factorization of each node
+		}
 	qp_ws->use_Pb = 0;
 //	qp_ws->valid_ric_vec = 0;
 
