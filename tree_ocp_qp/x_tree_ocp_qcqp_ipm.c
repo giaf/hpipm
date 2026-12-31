@@ -1689,7 +1689,8 @@ void TREE_OCP_QCQP_IPM_SOLVE(struct TREE_OCP_QCQP *qcqp, struct TREE_OCP_QCQP_SO
 		qp_ws->qp_step->b = qp->b;
 		qp_ws->qp_step->d = qp->d;
 		qp_ws->qp_step->d_mask = qp->d_mask;
-		qp_ws->qp_step->m = qp_ws->tmp_m;
+		//qp_ws->qp_step->m = qp_ws->tmp_m;
+		qp_ws->qp_step->m = qp_ws->res->res_m;
 
 		// alias core workspace
 		cws->res_m = qp_ws->qp_step->m->pa;
@@ -1698,8 +1699,14 @@ void TREE_OCP_QCQP_IPM_SOLVE(struct TREE_OCP_QCQP *qcqp, struct TREE_OCP_QCQP_SO
 		TREE_OCP_QCQP_UPDATE_QP_ABS_STEP(qcqp, qcqp_sol, qp, qcqp_ws);
 
 		// compute mu
-		mu = VECMULDOT(cws->nc, qp_sol->lam, 0, qp_sol->t, 0, qp_ws->tmp_m, 0);
-		mu /= cws->nc;
+		//mu = VECMULDOT(cws->nc, qp_sol->lam, 0, qp_sol->t, 0, qp_ws->tmp_m, 0);
+		VECMUL(cws->nc, qp_sol->lam, 0, qp_sol->t, 0, qp_ws->res->res_m, 0);
+		AXPY(cws->nc, -1.0, qp->m, 0, qp_ws->res->res_m, 0, qp_ws->res->res_m, 0); // TODO not necessary if m is zero
+		if(qp_ws->mask_constr)
+			VECMUL(cws->nc, qp->d_mask, 0, qp_ws->res->res_m, 0, qp_ws->res->res_m, 0); // TODO not necessary if m is zero
+		VECNRM_1(cws->nc, qp_ws->res->res_m, 0, &mu);
+		//mu /= cws->nc;
+		mu *= cws->nc_mask_inv;
 		cws->mu = mu;
 
 		// IPM loop (absolute formulation)
@@ -1720,8 +1727,14 @@ void TREE_OCP_QCQP_IPM_SOLVE(struct TREE_OCP_QCQP *qcqp, struct TREE_OCP_QCQP_SO
 			TREE_OCP_QCQP_UPDATE_QP_ABS_STEP(qcqp, qcqp_sol, qp, qcqp_ws);
 
 			// compute mu
-			mu = VECMULDOT(cws->nc, qcqp_sol->lam, 0, qcqp_sol->t, 0, qp_ws->tmp_m, 0);
-			mu /= cws->nc;
+			//mu = VECMULDOT(cws->nc, qcqp_sol->lam, 0, qcqp_sol->t, 0, qp_ws->tmp_m, 0);
+			VECMUL(cws->nc, qp_sol->lam, 0, qp_sol->t, 0, qp_ws->res->res_m, 0);
+			AXPY(cws->nc, -1.0, qp->m, 0, qp_ws->res->res_m, 0, qp_ws->res->res_m, 0); // TODO not necessary if m is zero
+			if(qp_ws->mask_constr)
+				VECMUL(cws->nc, qp->d_mask, 0, qp_ws->res->res_m, 0, qp_ws->res->res_m, 0); // TODO not necessary if m is zero
+			VECNRM_1(cws->nc, qp_ws->res->res_m, 0, &mu);
+			//mu /= cws->nc;
+			mu *= cws->nc_mask_inv;
 			cws->mu = mu;
 			if(kk+1<stat_max)
 				stat[stat_m*(kk+1)+6] = mu;

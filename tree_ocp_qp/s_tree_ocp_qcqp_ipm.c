@@ -168,6 +168,7 @@
 #define VECCP blasfeo_sveccp
 #define VECMUL blasfeo_svecmul
 #define VECMULDOT blasfeo_svecmuldot
+#define VECNRM_1 blasfeo_svecnrm_1
 #define VECNRM_INF blasfeo_svecnrm_inf
 #define VECSC blasfeo_svecsc
 #define VECSE blasfeo_svecse
